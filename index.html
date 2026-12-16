@@ -465,7 +465,7 @@ async function call(path,opt={},key=acct.key){
  let r;try{r=await fetch(API+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}})}
  catch(e){const x=new Error('offline');x.status=0;throw x}
  let data=null;try{data=await r.json()}catch(e){}
- if(!r.ok&&r.status!==409){const x=new Error((data&&data.error)||'http');x.status=r.status;x.code=data&&data.error;throw x}
+ if(!r.ok&&r.status!==409){const x=new Error((data&&data.error)||'http');x.status=r.status;x.code=data&&data.error;x.msg=data&&data.message;throw x}
  return{status:r.status,data};
 }
 function mergeIn(d){
@@ -552,7 +552,7 @@ document.addEventListener('submit',async ev=>{
   toast(me.admin?'Signed in as admin':'Welcome, '+me.name);
  }catch(e){
   btn.disabled=false;btn.textContent='Sign in';
-  err.textContent=e.status===401?'That key was not recognised. Check it and try again.':e.status===403?'This key has been turned off. Ask the person who gave it to you.':e.status===0?'Could not connect. Check your internet and try again.':'Something went wrong. Try again in a moment.';
+  err.textContent=e.status===401?'That key was not recognised. Check it and try again.':e.status===403?'This key has been turned off. Ask the person who gave it to you.':e.status===0?'Could not connect. Check your internet and try again.':e.code==='not_setup'?'The GRAVIX server is not set up yet. '+(e.msg||''):'Something went wrong ('+(e.status||'app error')+'). Try again in a moment.';
  }
 });
 
@@ -835,7 +835,9 @@ function finish(){
 }
 
 document.addEventListener('click',ev=>{
- const b=ev.target.closest('[data-a]');if(!b||!ready||b.disabled)return;
+ const b=ev.target.closest('[data-a]');
+ if(b&&b.dataset.a==='showkey'){const k=$('#key');if(k){k.type=k.type==='password'?'text':'password';b.textContent=k.type==='password'?'Show':'Hide';b.setAttribute('aria-label',k.type==='password'?'Show key':'Hide key');k.focus()}return}
+ if(!b||!ready||b.disabled)return;
  const a=b.dataset.a,i=+b.dataset.i,j=+b.dataset.j,L=S.live;
  switch(a){
  case'tab':ui.tab=b.dataset.t;ui.open=null;if(ui.tab!=='plans')ui.ed=null;break;
@@ -885,7 +887,6 @@ document.addEventListener('click',ev=>{
  case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,logs:LOGS,deleted:tomb},null,1)],{type:'application/json'}));a.download='gravix-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();return}
  case'syncnow':syncNow().then(()=>{if(ui.sheet)drawSheet()});return drawSheet();
  case'signout':return confirmBox('Sign out on this device?','Your workouts stay saved to your key. Enter the key again to sign back in.','Sign out',()=>signOut());
- case'showkey':{const k=$('#key');k.type=k.type==='password'?'text':'password';b.textContent=k.type==='password'?'Show':'Hide';return}
  /* admin */
  case'reloadkeys':ui.keys=null;ui.keysErr='';break;
  case'copykey':return copy(ui.sheet.key,'Key copied');

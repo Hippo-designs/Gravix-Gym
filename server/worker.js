@@ -28,7 +28,7 @@ export default {
       const url = new URL(req.url);
       const path = url.pathname.replace(/\/+$/, '') || '/';
 
-      if (path === '/') return json(200, { ok: true, app: 'GRAVIX', setup: !!(env.DB && env.ADMIN_KEY) });
+      if (path === '/') return json(200, { ok: true, app: 'GRAVIX', setup: !!(env.DB && env.ADMIN_KEY && env.ADMIN_KEY.length >= 16) });
       if (!env.DB) return json(500, { error: 'not_setup', message: 'The DB database binding is missing.' });
       if (!env.ADMIN_KEY || env.ADMIN_KEY.length < 16) return json(500, { error: 'not_setup', message: 'The ADMIN_KEY secret is missing or shorter than 16 characters.' });
 
