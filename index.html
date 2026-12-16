@@ -281,6 +281,18 @@ label.l{display:block;font-size:.85rem;color:var(--dim);font-weight:600;margin:1
 .sr.ok .tick{animation:pop .25s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.login{max-width:400px;margin:0 auto;min-height:calc(100vh - 160px);display:flex;flex-direction:column;justify-content:center;text-align:center}
+.login img{display:block;margin:0 auto 34px;max-width:70%;height:auto}
+.login h1{font-size:2.6rem;margin-bottom:6px}
+.login .l{text-align:left;margin-top:26px}
+.keyin{position:relative;margin-bottom:12px}
+.keyin .field{text-align:left;padding-right:70px;font:600 1.05rem/1 var(--body);letter-spacing:.04em}
+.keyin .link{position:absolute;right:8px;top:4px;padding:12px 8px}
+.lerr{color:var(--bad);font-weight:600;min-height:1.5em;margin:12px 0 4px}
+.bigkey{background:var(--ink);color:#000;border-radius:16px;padding:18px;text-align:center;font:700 1.5rem/1.2 var(--display);letter-spacing:.06em;word-break:break-all;user-select:all;-webkit-user-select:all}
+.keyc .state{font-size:.78rem;font-weight:700;padding:4px 10px;border-radius:999px;background:var(--ink);color:#000;flex:none}
+.keyc.off .state{background:var(--s3);color:var(--dim)}
+.keyc.off h3{color:var(--dim)}
 /* brand */
 nav .brand{display:none;padding:2px 10px 30px}
 nav .brand img{width:150px;height:auto;display:block}
@@ -371,6 +383,7 @@ const kind=n=>{
 const pic=(n,c='')=>`<span class="pic ${c}" aria-hidden="true"><svg viewBox="0 0 64 64">${ART[kind(n)]}</svg></span>`;
 
 const IC={
+ keys:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>',
  train:'<path d="M6 7v10M2 10v4M18 7v10M22 10v4M6 12h12"/>',
  plans:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
  progress:'<path d="M3 20h18M6 16l4-5 4 3 6-8"/>',
@@ -424,20 +437,124 @@ let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 
-/* ---------- storage: Claude sync when available, this device otherwise ---------- */
-const LKEY='gymlog';
+/* ---------- storage: Claude sync on claude.ai, GRAVIX key sync everywhere else ---------- */
+const API='https://gravix-api.hippocmg.workers.dev';
+const SITE='https://hippo-designs.github.io/Gravix-Gym/';
+const LKEY='gymlog',AKEY='gravix-key';
+let tomb=[],acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:''},syncT=null,syncing=null,syncAgain=false;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 function normalise(){
  S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[]}));
- S.custom=S.custom||{};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';
+ S.custom=S.custom||{};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
-function writeLocal(){try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS}))}catch(e){toast('Could not save on this device')}}
+const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
+function writeLocal(){if(cloud)return;try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS,deleted:tomb,acct:acct.id,base:acct.base,synced:acct.synced,name:acct.name,admin:acct.admin}))}catch(e){toast('Could not save on this device')}}
+function readLocal(){try{const d=JSON.parse(ls.get(LKEY)||'null');if(d){const{logs,deleted,acct:a,base,synced,name,admin,...rest}=d;S=Object.assign(defaults(),rest);LOGS=(logs||[]).map(l=>({...l,id:l.id||'log-'+uid()}));tomb=deleted||[];return{acct:a,base:+base||0,synced:+synced||0,name,admin:!!admin}}}catch(e){}return null}
 const queue=f=>{chain=chain.then(f).catch(()=>toast('Could not sync. Check your connection.'))};
-function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;if(!cloud)return writeLocal();const d=JSON.parse(JSON.stringify(S));queue(()=>col.doc('state').set(d))}
-function save(now){dirty=true;clearTimeout(saveT);if(now||!cloud)return flush();saveT=setTimeout(flush,700)}
-function addLog(l){LOGS.push(l);LOGS.sort((a,b)=>a.date.localeCompare(b.date));if(cloud){const{id,...d}=l;queue(()=>col.doc(id).set(JSON.parse(JSON.stringify(d))))}else writeLocal()}
-function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);if(cloud)queue(()=>col.doc(id).delete());else writeLocal()}
-addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-addEventListener('pagehide',flush);
+function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;if(!cloud){writeLocal();return syncSoon(1500)}const d=JSON.parse(JSON.stringify(S));queue(()=>col.doc('state').set(d))}
+function save(now){dirty=true;S.updated=Date.now();clearTimeout(saveT);if(now||!cloud)return flush();saveT=setTimeout(flush,700)}
+function addLog(l){LOGS.push(l);LOGS.sort((a,b)=>a.date.localeCompare(b.date));if(cloud){const{id,...d}=l;queue(()=>col.doc(id).set(JSON.parse(JSON.stringify(d))))}else{writeLocal();syncSoon(300)}}
+function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);if(cloud)queue(()=>col.doc(id).delete());else{if(!tomb.includes(id))tomb.push(id);writeLocal();syncSoon(300)}}
+addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(!cloud&&acct.key)leaveSync()}else if(!cloud&&acct.key)syncSoon(50)});
+addEventListener('pagehide',()=>{flush();if(!cloud&&acct.key)leaveSync()});
+addEventListener('online',()=>{if(!cloud&&acct.key)syncSoon(50)});
+setInterval(()=>{if(!cloud&&acct.key&&!document.hidden)syncSoon(50)},60000);
+
+/* server calls */
+async function call(path,opt={},key=acct.key){
+ let r;try{r=await fetch(API+path,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+key,...(opt.body?{'Content-Type':'application/json'}:{})}})}
+ catch(e){const x=new Error('offline');x.status=0;throw x}
+ let data=null;try{data=await r.json()}catch(e){}
+ if(!r.ok&&r.status!==409){const x=new Error((data&&data.error)||'http');x.status=r.status;x.code=data&&data.error;throw x}
+ return{status:r.status,data};
+}
+function mergeIn(d){
+ if(!d||typeof d!=='object')return;
+ const del=new Set([...tomb,...(d.deleted||[])]);tomb=[...del];
+ const m=new Map();for(const l of [...(d.logs||[]),...LOGS])if(l&&l.id&&l.date&&Array.isArray(l.ex)&&!del.has(l.id))m.set(l.id,l);
+ LOGS=[...m.values()].sort((a,b)=>a.date.localeCompare(b.date));
+ if(d.state&&(+d.state.updated||0)>(S.updated||0)&&!dirty){S=Object.assign(defaults(),d.state);normalise()}
+}
+function syncSoon(ms){if(cloud||!acct.key)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),ms)}
+function leaveSync(){
+ const body=JSON.stringify({base:acct.base,body:payload()});
+ if(body.length<60000)try{fetch(API+'/data',{method:'PUT',keepalive:true,headers:{Authorization:'Bearer '+acct.key,'Content-Type':'application/json'},body}).then(r=>r.ok&&r.json()).then(d=>{if(d&&d.updated){acct.base=d.updated;acct.synced=Date.now();writeLocal()}}).catch(()=>{})}catch(e){}
+}
+async function syncNow(){
+ if(cloud||!acct.key)return;
+ if(syncing){syncAgain=true;return syncing}
+ syncing=(async()=>{
+  setStatus('syncing');
+  try{
+   const before=JSON.stringify([S,LOGS.map(l=>l.id),tomb]);
+   const g=await call('/data');
+   if(g.data.body)mergeIn(g.data.body);acct.base=g.data.updated||0;
+   const remote=g.data.body?JSON.stringify(g.data.body):null;
+   for(let i=0;i<4;i++){
+    const out=payload();if(remote&&i===0&&JSON.stringify(out)===remote)break;
+    const r=await call('/data',{method:'PUT',body:JSON.stringify({base:acct.base,body:out})});
+    if(r.status===200){acct.base=r.data.updated;break}
+    mergeIn(r.data.body);acct.base=r.data.updated; /* another device saved first: merge and try again */
+   }
+   acct.synced=Date.now();writeLocal();setStatus('ok');
+   if(JSON.stringify([S,LOGS.map(l=>l.id),tomb])!==before)softDraw();
+  }catch(e){
+   if(e.status===401)return signOut('This key is not valid any more. Ask for a new one.');
+   if(e.status===403&&e.code==='disabled')return signOut('This key has been turned off. Ask the person who gave it to you.');
+   setStatus(e.status===0?'offline':'error');
+  }finally{syncing=null;if(syncAgain){syncAgain=false;syncSoon(300)}}
+ })();
+ return syncing;
+}
+function setStatus(s){acct.status=s;const el=document.getElementById('syncline');if(el)el.textContent=syncText()}
+function syncText(){
+ const t=acct.synced?new Date(acct.synced).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+ return acct.status==='syncing'?'Syncing now.':acct.status==='offline'?'Offline. Changes are saved here and will sync when you are back online.':acct.status==='error'?'Last sync failed. It will try again shortly.':t?'Last synced at '+t+'.':'Not synced yet.';
+}
+function signOut(msg){
+ [LKEY,AKEY].forEach(k=>ls.del(k));acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:''};
+ S=defaults();LOGS=[];tomb=[];ready=false;stopRest();ui.sheet=null;ui.tab='train';ui.keys=null;drawSheet();clearInterval(liveT);
+ showLogin(msg);
+}
+async function keyId(k){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(k));return[...new Uint8Array(b)].slice(0,8).map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){return k.slice(-8)}}
+const cleanKey=k=>{const s=String(k||'').trim();return/^grvx/i.test(s)?s.toUpperCase().replace(/\s+/g,''):s};
+
+/* ---------- login ---------- */
+function showLogin(msg){
+ $('#nav').innerHTML='';
+ $('#app').innerHTML=`<form class="login" id="login" novalidate>
+  <img src="img/logo.png" alt="GRAVIX" width="260">
+  <h1>Welcome</h1>
+  <p class="muted">Enter your GRAVIX key to open your training log.</p>
+  <input type="text" name="username" value="GRAVIX" autocomplete="username" hidden>
+  <label class="l" for="key">Your key</label>
+  <div class="keyin"><input class="field" id="key" name="password" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="characters" placeholder="GRVX-…" required><button type="button" class="link" data-a="showkey" aria-label="Show key">Show</button></div>
+  <button class="btn pri wide" id="unlock" type="submit">Sign in</button>
+  <p class="lerr" id="lerr" role="alert">${esc(msg||'')}</p>
+  <p class="muted sm">No key? Ask the person who shared GRAVIX with you.</p>
+ </form>`;
+ setTimeout(()=>{const k=$('#key');if(k&&!matchMedia('(pointer:coarse)').matches)k.focus()},50);
+}
+document.addEventListener('submit',async ev=>{
+ if(ev.target.id!=='login')return;ev.preventDefault();
+ const key=cleanKey($('#key').value),btn=$('#unlock'),err=$('#lerr');
+ if(!key){err.textContent='Enter your key.';return}
+ btn.disabled=true;btn.textContent='Signing in';err.textContent='';
+ try{
+  const me=(await call('/me',{},key)).data,id=await keyId(key);
+  const old=readLocal(); /* data already on this device */
+  const oldLogs=old&&!old.acct?LOGS.length:0,foreign=old&&old.acct&&old.acct!==id;
+  if(!old||foreign){S=defaults();LOGS=[];tomb=[];normalise()}
+  acct={key,name:me.name,admin:!!me.admin,base:old&&old.acct===id?old.base:0,synced:0,status:'idle',id};
+  if(oldLogs){S.updated=0} /* never let old device settings override the account */
+  ls.set(AKEY,key);ready=true;ui.tab='train';writeLocal();draw();
+  await syncNow();
+  toast(me.admin?'Signed in as admin':'Welcome, '+me.name);
+ }catch(e){
+  btn.disabled=false;btn.textContent='Sign in';
+  err.textContent=e.status===401?'That key was not recognised. Check it and try again.':e.status===403?'This key has been turned off. Ask the person who gave it to you.':e.status===0?'Could not connect. Check your internet and try again.':'Something went wrong. Try again in a moment.';
+ }
+});
 
 function fail(msg){$('#app').innerHTML=`<div class="loading"><div><b style="display:block;font:700 1.6rem var(--display);color:#fff;margin-bottom:6px">Could not load your workouts</b>${esc(msg)}</div></div>`}
 async function boot(){
@@ -459,12 +576,47 @@ async function boot(){
     if(first)draw();else softDraw();
    },()=>{clearTimeout(slow);fail('Check your connection, then reopen the app.')});
   }catch(e){clearTimeout(slow);fail('Check you are signed in to Claude, then reopen the app.')}
- }else{
-  try{const d=JSON.parse(localStorage.getItem(LKEY)||'null');if(d){const{logs,...rest}=d;S=Object.assign(defaults(),rest);LOGS=(logs||[]).map(l=>({...l,id:l.id||'log-'+uid()}))}}catch(e){}
-  normalise();ready=true;draw();
-  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  return;
  }
+ if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ const key=ls.get(AKEY);
+ if(!key)return showLogin();
+ const old=readLocal();normalise();
+ acct={key,name:old&&old.name||'',admin:!!(old&&old.admin),base:old?old.base:0,synced:old?old.synced:0,status:'idle',id:old&&old.acct||await keyId(key)};
+ ready=true;draw();syncNow();
+ call('/me').then(r=>{acct.name=r.data.name;acct.admin=!!r.data.admin;writeLocal();softDraw()}).catch(e=>{if(e.status===401)signOut('This key is not valid any more. Ask for a new one.');else if(e.status===403&&e.code==='disabled')signOut('This key has been turned off. Ask the person who gave it to you.')});
 }
+
+/* ---------- admin: friend keys ---------- */
+async function loadKeys(){
+ if(ui.keysLoading)return;ui.keysLoading=true;
+ try{ui.keys=(await call('/admin/keys')).data.keys;ui.keysErr=''}
+ catch(e){ui.keysErr=e.status===0?'Could not connect. Check your internet.':'Could not load keys.'}
+ ui.keysLoading=false;if(ui.tab==='keys')softDraw();
+}
+const ago=t=>{if(!t)return'Never';const m=Math.round((Date.now()-t)/60000);if(m<1)return'Just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';const d=Math.round(h/24);return d<30?d+' days ago':new Date(t).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})};
+function vKeys(){
+ if(!acct.admin)return'';
+ if(ui.keys==null&&!ui.keysErr){loadKeys();return`${header('Friend keys','Admin')}<div class="loading" style="min-height:30vh"><div><div class="spin"></div>Loading keys</div></div>`}
+ const k=ui.keys||[];
+ return`${header('Friend keys','Admin',`<button class="iconbtn" data-a="reloadkeys" aria-label="Refresh">${ic('repeat')}</button>`)}
+ <form class="card" id="newkey"><label class="l" for="kname" style="margin-top:0">Make a key for a friend</label><div class="pc-f"><input class="field" id="kname" maxlength="40" placeholder="Their name" autocomplete="off" style="flex:1"><button class="btn pri" type="submit">${ic('plus')}Make key</button></div><p class="muted sm" style="margin-top:10px">Each key opens its own private training log. You will see the key once, so copy it and send it to them.</p></form>
+ ${ui.keysErr?`<p class="lerr">${esc(ui.keysErr)}</p>`:''}
+ <h2>${k.length} key${k.length===1?'':'s'}</h2>
+ ${k.length?`<div class="stack">${k.map(x=>`<section class="card keyc ${x.disabled?'off':''}"><div class="pc-h"><div class="t"><h3>${esc(x.name)}</h3><div class="mini"><span>Made <strong>${esc(ago(x.created))}</strong></span><span>Last active <strong>${esc(ago(x.lastSeen))}</strong></span>${x.dataSize?`<span><strong>${fmt(x.dataSize/1024)}</strong> KB saved</span>`:''}</div></div><span class="state">${x.disabled?'Turned off':'Active'}</span></div>
+ <div class="pc-f" style="margin-top:14px"><button class="btn sm" data-a="togglekey" data-id="${esc(x.id)}" data-on="${x.disabled?1:0}">${x.disabled?'Turn on':'Turn off'}</button><button class="btn sm ghost danger" data-a="delkey" data-id="${esc(x.id)}" data-n="${esc(x.name)}">${ic('trash')}Delete</button></div></section>`).join('')}</div>`
+ :emptyBox('plans','No friend keys yet','Make a key above and send it to a friend so they can sign in.','')}`;
+}
+document.addEventListener('submit',async ev=>{
+ if(ev.target.id!=='newkey')return;ev.preventDefault();
+ const name=$('#kname').value.trim();if(!name){toast('Enter their name');$('#kname').focus();return}
+ const btn=ev.target.querySelector('button[type=submit]');btn.disabled=true;
+ try{const r=(await call('/admin/keys',{method:'POST',body:JSON.stringify({name})})).data;openSheet({type:'newkey',key:r.key,name:r.name});loadKeys()}
+ catch(e){toast(e.status===0?'Could not connect. Check your internet.':'Could not make a key. Try again.')}
+ finally{btn.disabled=false}
+});
+function invite(s){return`Hi ${s.name}, here is your GRAVIX gym tracker key:\n\n${s.key}\n\nOpen ${SITE} and enter it to sign in. Use the same key on your phone and PC to keep your workouts in sync. Keep it private, it's your login.`}
+async function copy(text,done){try{await navigator.clipboard.writeText(text);toast(done)}catch(e){const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast(done)}catch(x){toast('Select the text and copy it')}t.remove()}}
 function softDraw(){const a=document.activeElement;if(a&&a.tagName==='INPUT'){pendingDraw=true;return}draw()}
 document.addEventListener('focusout',()=>{if(pendingDraw)setTimeout(()=>{const a=document.activeElement;if(!a||a.tagName!=='INPUT'){pendingDraw=false;draw()}},50)});
 
@@ -484,7 +636,7 @@ function vTrain(){
  const hero=p?`<section class="hero">${mark}<div class="tag">Today's workout</div><h3>${esc(p.name)}</h3><ul>${p.ex.slice(0,5).map((n,k)=>`<li><span>${k+1}</span>${esc(n)}</li>`).join('')}${p.ex.length>5?`<li><span></span>and ${p.ex.length-5} more</li>`:''}</ul><button class="btn pri wide" data-a="start" data-id="${p.id}">${ic('play')}Start ${esc(p.name)}</button></section>`
   :`<section class="hero rest">${mark}<div class="tag">${S.plans.some(p=>p.days.length)?'Rest day':'Ready when you are'}</div><h3>${S.plans.some(p=>p.days.length)?'Recover well':'Pick a workout'}</h3><p class="muted" style="margin:-4px 0 16px">${S.plans.some(p=>p.days.length)?'Nothing is scheduled today. You can still start any plan below.':'Start a plan below, or set training days in Plans.'}</p><button class="btn wide" data-a="empty">${ic('plus')}Start empty workout</button></section>`;
  const others=S.plans.filter(x=>x!==p);
- return`<img class="wm" src="img/wordmark.png" alt="GRAVIX">${header(now.toLocaleDateString('en-GB',{weekday:'long'}),now.toLocaleDateString('en-GB',{day:'numeric',month:'long'}),`<button class="iconbtn" data-a="settings" aria-label="Settings">${ic('gear')}</button>`)}
+ return`<img class="wm" src="img/wordmark.png" alt="GRAVIX">${header(now.toLocaleDateString('en-GB',{weekday:'long'}),(acct.name&&!acct.admin&&!cloud?'Hi '+esc(acct.name):now.toLocaleDateString('en-GB',{day:'numeric',month:'long'})),`<button class="iconbtn" data-a="settings" aria-label="Settings">${ic('gear')}</button>`)}
  ${hero}
  <div class="week" aria-label="This week">${strip}</div>
  <div class="stats"><div class="stat"><b>${wl.length}</b><span>Workouts this week</span></div><div class="stat"><b>${wl.reduce((t,l)=>t+setCount(l),0)}</b><span>Sets this week</span></div><div class="stat"><b>${fmtVol(wl.reduce((t,l)=>t+logVol(l),0))}</b><span>${S.unit} lifted this week</span></div></div>
@@ -597,11 +749,12 @@ function sheetHTML(){
   <div class="sum"><div class="stat"><b>${dur(l.dur).replace(' min','m').replace(' h ','h ')}</b><span>Time</span></div><div class="stat"><b>${setCount(l)}</b><span>Sets</span></div><div class="stat"><b>${fmtVol(logVol(l))}</b><span>${S.unit} lifted</span></div></div>
   ${s.prs.length?`<label class="l" style="margin-top:0">New personal records</label><div class="prs">${s.prs.map(p=>`<div>${pic(p.n)}<b>${esc(p.n)}</b><span>${Math.round(p.v)} ${S.unit}</span></div>`).join('')}</div>`:''}
   <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`}
+ if(s.type==='newkey')return`<h3>Key for ${esc(s.name)}</h3><p class="muted" style="margin:-4px 0 14px">This is the only time you will see this key. Copy it now and send it to ${esc(s.name)}.</p><div class="bigkey">${esc(s.key)}</div><div class="pc-f" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="copykey">Copy key</button><button class="btn pri" data-a="copyinvite">Copy invite message</button></div><div class="sheet-f"><button class="btn ghost" data-a="close">Done</button></div>`;
  if(s.type==='settings')return`<h3>Settings</h3>
   <label class="l">Rest timer</label><div class="chips" style="flex-wrap:wrap">${[60,90,120,150,180,240].map(v=>`<button class="chip ${S.rest===v?'on':''}" data-a="setrest" data-v="${v}">${v<60?v+'s':Math.floor(v/60)+(v%60?':'+String(v%60).padStart(2,'0'):'')+' min'}</button>`).join('')}</div>
   <label class="l">Weight unit</label><div class="chips">${['kg','lb'].map(u=>`<button class="chip ${S.unit===u?'on':''}" data-a="setunit" data-v="${u}">${u}</button>`).join('')}</div>
-  <label class="l">Your data</label><p class="muted sm" style="margin-bottom:10px">${cloud?'Synced to your Claude account. Open this app on any device where you are signed in.':'Saved in this browser only. Export a backup to keep it safe or move it to another device.'}</p>
-  ${cloud?'':`<div class="pc-f"><button class="btn sm" data-a="export">Export backup</button><label class="btn sm" for="imp" style="cursor:pointer">Import backup</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`}
+  <label class="l">Your account</label><p class="muted sm" style="margin-bottom:10px">${cloud?'Synced to your Claude account. Open this app on any device where you are signed in.':`Signed in as <strong style="color:#fff">${esc(acct.admin?'Admin':acct.name||'you')}</strong>. Use the same key on your other devices to keep them in sync. <span id="syncline">${esc(syncText())}</span>`}</p>
+  ${cloud?'':`<div class="pc-f" style="flex-wrap:wrap"><button class="btn sm" data-a="syncnow">Sync now</button><button class="btn sm" data-a="export">Export backup</button><label class="btn sm" for="imp" style="cursor:pointer">Import backup</label><input type="file" id="imp" accept=".json,application/json" hidden></div><div style="margin-top:10px"><button class="link danger" data-a="signout">Sign out on this device</button></div>`}
   <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`;
  return'';
 }
@@ -646,14 +799,15 @@ function tickRest(){
 
 /* ---------- draw ---------- */
 let shown='',liveT=null;
-const TABS=[['train','Train'],['plans','Plans'],['progress','Progress'],['history','History']];
+const TABS0=[['train','Train'],['plans','Plans'],['progress','Progress'],['history','History']];
+const tabs=()=>acct.admin&&!cloud?[...TABS0,['keys','Keys']]:TABS0;
 function draw(){
  if(!ready)return;
- const m=$('#app'),V={train:vTrain,plans:vPlans,progress:vProgress,history:vHistory}[ui.tab];
+ const m=$('#app'),V=({train:vTrain,plans:vPlans,progress:vProgress,history:vHistory,keys:vKeys}[ui.tab]||vTrain);
  m.innerHTML=V();
  const key=ui.tab+(S.live?'L':'')+(ui.ed?'E':'');
  if(key!==shown){shown=key;m.classList.remove('enter');void m.offsetWidth;m.classList.add('enter');scrollTo(0,0)}
- $('#nav').innerHTML=`<div class="in"><div class="brand"><img src="img/logo.png" alt="GRAVIX"></div>${TABS.map(([k,t])=>`<button class="${ui.tab===k?'on':''}" data-a="tab" data-t="${k}" ${ui.tab===k?'aria-current="page"':''}><span class="p">${ic(k)}</span>${t}${k==='train'&&S.live&&ui.tab!=='train'?'<span class="dot" aria-label="Workout in progress"></span>':''}</button>`).join('')}</div>`;
+ $('#nav').innerHTML=`<div class="in"><div class="brand"><img src="img/logo.png" alt="GRAVIX"></div>${tabs().map(([k,t])=>`<button class="${ui.tab===k?'on':''}" data-a="tab" data-t="${k}" ${ui.tab===k?'aria-current="page"':''}><span class="p">${ic(k)}</span>${t}${k==='train'&&S.live&&ui.tab!=='train'?'<span class="dot" aria-label="Workout in progress"></span>':''}</button>`).join('')}</div>`;
  clearInterval(liveT);if(S.live)liveT=setInterval(()=>{const e=$('#elapsed');if(e)e.textContent=clock(Date.now()-S.live.start)},1000);
  if(ui.sheet)drawSheet();
 }
@@ -728,7 +882,16 @@ document.addEventListener('click',ev=>{
  /* settings */
  case'setrest':S.rest=+b.dataset.v;save();return drawSheet();
  case'setunit':S.unit=b.dataset.v;save();draw();return drawSheet();
- case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,logs:LOGS},null,1)],{type:'application/json'}));a.download='gravix-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();return}
+ case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,logs:LOGS,deleted:tomb},null,1)],{type:'application/json'}));a.download='gravix-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();return}
+ case'syncnow':syncNow().then(()=>{if(ui.sheet)drawSheet()});return drawSheet();
+ case'signout':return confirmBox('Sign out on this device?','Your workouts stay saved to your key. Enter the key again to sign back in.','Sign out',()=>signOut());
+ case'showkey':{const k=$('#key');k.type=k.type==='password'?'text':'password';b.textContent=k.type==='password'?'Show':'Hide';return}
+ /* admin */
+ case'reloadkeys':ui.keys=null;ui.keysErr='';break;
+ case'copykey':return copy(ui.sheet.key,'Key copied');
+ case'copyinvite':return copy(invite(ui.sheet),'Invite copied');
+ case'togglekey':{const id=b.dataset.id,on=b.dataset.on==='1';b.disabled=true;call('/admin/keys/'+id+'/'+(on?'enable':'disable'),{method:'POST'}).then(()=>{toast(on?'Key turned on':'Key turned off');loadKeys()}).catch(()=>{toast('Could not update the key');b.disabled=false});return}
+ case'delkey':{const id=b.dataset.id;return confirmBox(`Delete ${b.dataset.n}'s key?`,'Their key stops working and all their saved workouts are deleted. This cannot be undone.','Delete key and data',()=>call('/admin/keys/'+id,{method:'DELETE'}).then(()=>{toast('Key deleted');loadKeys()}).catch(()=>toast('Could not delete the key')))}
  /* history */
  case'openlog':ui.open=ui.open===b.dataset.id?null:b.dataset.id;break;
  case'dellog':{const id=b.dataset.id;return confirmBox('Delete workout?','This removes it from History and your progress charts.','Delete',()=>{delLog(id);ui.open=null;draw()})}
@@ -748,7 +911,7 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',async ev=>{
  const t=ev.target;if(t.id!=='imp'||!t.files[0])return;
  try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.plans)||!Array.isArray(d.logs))throw 0;
-  confirmBox('Replace data on this device?',`The backup has ${d.logs.length} workouts and ${d.plans.length} plans. What is here now will be replaced.`,'Replace',()=>{const{logs,...rest}=d;S=Object.assign(defaults(),rest);LOGS=logs.map(l=>({...l,id:l.id||'log-'+uid()}));normalise();writeLocal();draw();toast('Backup imported')})}
+  confirmBox('Replace all your data?',`The backup has ${d.logs.length} workouts and ${d.plans.length} plans. Your current data will be replaced on all your devices.`,'Replace',()=>{const{logs,deleted,acct:a,base,synced,name,admin,...rest}=d;const keep=logs.map(l=>({...l,id:l.id||'log-'+uid()})),ids=new Set(keep.map(l=>l.id));tomb=[...new Set([...tomb,...LOGS.map(l=>l.id)])].filter(i=>!ids.has(i));S=Object.assign(defaults(),rest);LOGS=keep;normalise();S.updated=Date.now();writeLocal();syncSoon(100);draw();toast('Backup imported')})}
  catch(e){toast('That file is not a GRAVIX backup')}
 });
 document.addEventListener('keydown',ev=>{

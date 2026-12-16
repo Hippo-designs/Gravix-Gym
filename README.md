@@ -17,10 +17,13 @@ A black and white gym workout tracker and planner that runs in your browser, on 
 - Strength charts, weekly sets per muscle and a 16-week consistency calendar
 - Works offline and can be added to your home screen like an app
 
-## Your data
+## Signing in
 
-Workouts are saved in your own browser, on your own device. Nothing is sent to a server.
-Use **Settings, then Export backup** to keep a copy or move your data to another device.
+GRAVIX is invite only. Each person signs in with their own key and only ever sees their own workouts, synced across all their devices.
+
+- The admin signs in with the admin key and makes friend keys on the **Keys** page.
+- Keys can be turned off or deleted at any time.
+- Data is stored by a small Cloudflare Worker (`server/worker.js`). Keys are only stored as hashes.
 
 ## Add it to your home screen
 
