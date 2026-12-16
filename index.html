@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GRAVIX">
+<meta name="application-name" content="GRAVIX">
 <meta name="description" content="Plan workouts, log sets, reps and weight, time your rest and track your strength.">
 <title>GRAVIX</title>
 <meta name="claude:search" content="GRAVIX is a black and white gym workout tracker and planner. Build training plans with your own machines, log sets, reps and weight, run a rest timer, and follow strength charts, personal records and workout history. Similar to Hevy or Strong.">
@@ -443,6 +444,11 @@ h2 small{font:500 .9rem var(--body);margin-left:6px}
 .badge.on .hex{background:#fff}
 .badge.on .hex svg{stroke:#000}
 .badge.on b{color:#fff}.badge.on em{color:var(--dim)}
+.install{display:flex;gap:14px;align-items:flex-start;margin:0 0 12px;border-color:#3a3a3a;background:linear-gradient(120deg,#1a1a1a,#0c0c0c)}
+.install img{border-radius:12px;flex:none}
+.install .t b{display:block;font:700 1.3rem/1.1 var(--display);margin-bottom:4px}
+.install .t span{display:block;font-size:.86rem;color:var(--ink2)}
+.profile+.install{margin-top:12px}
 .backlink{display:inline-flex;align-items:center;gap:4px;color:var(--dim);font-weight:600;padding:6px 0;margin-bottom:6px}
 .backlink svg{width:18px;height:18px}
 /* past workout editor */
@@ -754,7 +760,8 @@ async function boot(){
   }catch(e){clearTimeout(slow);fail('Check you are signed in to Claude, then reopen the app.')}
   return;
  }
- if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ if('serviceWorker'in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+ {const t=new URLSearchParams(location.search).get('tab');if(['train','plans','progress','history','you'].includes(t))ui.tab=t}
  const key=ls.get(AKEY);
  if(!key)return showLogin();
  const old=readLocal();normalise();
@@ -987,6 +994,7 @@ function vTrain(){
  const others=S.plans.filter(x=>x!==p);
  return`<div class="homebar"><img class="wm" src="img/wordmark.png" alt="GRAVIX"><button class="iconbtn" data-a="settings" aria-label="Settings">${ic('gear')}</button></div>
  ${header(now.toLocaleDateString('en-GB',{weekday:'long'}),hello)}
+ ${installCard('home')}
  <button class="card player" data-a="tab" data-t="you" style="--rk:${rk.color}">${emblem(lv.level,62)}<div class="t"><div class="pl1"><b>Level ${lv.level}</b><span>${rk.name}</span></div><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${fmt(g.xp)} XP total</span></div></div></button>
  <section class="card goalc"><div class="gtop">${ring(g.weekCount,goal)}<div class="t"><b>Weekly goal</b><span>${left?`${left} more workout${left===1?'':'s'} this week to earn <strong>+${XP.goal} XP</strong>`:`Goal hit this week. Nice work.`}</span>${g.streak?`<div class="streak">${ic('flame')}<b>${g.streak}</b> week streak</div>`:`<div class="streak off">${ic('flame')}Hit your goal to start a streak</div>`}</div></div>
  <div class="week" aria-label="This week">${strip}</div>${canEdit()?'<p class="muted sm" style="margin-top:10px;text-align:center">Tap a day to log a workout you missed.</p>':''}</section>
@@ -1002,6 +1010,7 @@ function vYou(){
  const hrs=Math.round(g.timeT/36e5);
  return`${header(esc(name),'Your profile',`<button class="iconbtn" data-a="settings" aria-label="Settings">${ic('gear')}</button>`)}
  <section class="card profile" style="--rk:${rk.color}">${emblem(lv.level,104)}<div class="t"><span class="rkname">${rk.name} rank</span><b>Level ${lv.level}</b><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${fmt(lv.need-lv.into)} to go</span></div>${rk.next?`<p class="muted sm">Reach level ${rk.next[0]} for <strong style="color:${rk.next[2]}">${rk.next[1]}</strong> rank.</p>`:'<p class="muted sm">Top rank reached.</p>'}</div></section>
+ ${installCard('you')}
  <div class="ladder">${RANKS.map(r=>`<div class="${lv.level>=r[0]?'got':''} ${rk.name===r[1]?'cur':''}"><span class="gem" style="--c:${r[2]}"></span><b>${r[1]}</b><em>Level ${r[0]}</em></div>`).join('')}</div>
  <h2>How to earn XP</h2><div class="card earn"><div><b>+${XP.workout}</b><span>each workout</span></div><div><b>+${XP.set}</b><span>each set</span></div><div><b>+${XP.pr}</b><span>each record</span></div><div><b>+${XP.goal}</b><span>weekly goal</span></div></div>
  <h2>Lifetime</h2><div class="lstat">${[[g.n,'Workouts'],[fmt(g.sets),'Sets'],[fmtVol(g.volT),S.unit+' lifted'],[g.prs,'Records'],[hrs,'Hours trained'],[g.bestRun,'Best streak']].map(([v,t])=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
@@ -1229,6 +1238,25 @@ function draw(){
  if(ui.sheet)drawSheet();
 }
 
+/* ---------- install as an app ---------- */
+let installEvt=null;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;if(ready)softDraw()});
+addEventListener('appinstalled',()=>{installEvt=null;toast('GRAVIX is installed. Open it from your apps.');if(ready)softDraw()});
+const isApp=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function installHelp(){
+ const ua=navigator.userAgent;
+ if(/iPhone|iPad|iPod/.test(ua))return'On iPhone or iPad, open this site in Safari, tap the Share button, then Add to Home Screen.';
+ if(/Android/.test(ua))return'In Chrome, open the menu (three dots), then tap Install app or Add to Home screen.';
+ if(/Firefox/.test(ua))return'Firefox on a computer cannot install apps. Open this site in Chrome or Edge to install it.';
+ if(/Safari/.test(ua)&&!/Chrome|Edg/.test(ua))return'In Safari on a Mac, choose File, then Add to Dock.';
+ if(/Edg/.test(ua))return'In Edge, click the app icon at the right of the address bar, or open the menu (three dots), then Apps, then Install GRAVIX.';
+ return'In Chrome, click the install icon at the right of the address bar, or open the menu (three dots), then Cast, save and share, then Install page as app.';
+}
+function installCard(where){
+ if(cloud||isApp())return'';
+ if(where==='home'&&(!installEvt||ls.get('gravix-noinstall')))return'';
+ return`<section class="card install">${'<img src="icon-192.png" alt="" width="52" height="52">'}<div class="t"><b>Install GRAVIX</b><span>${installEvt?'Get GRAVIX as an app with its own icon and window. It opens faster and works offline.':esc(installHelp())}</span>${installEvt?`<div class="pc-f" style="margin-top:12px"><button class="btn pri sm" data-a="install">Install app</button>${where==='home'?'<button class="btn ghost sm" data-a="hideinstall">Not now</button>':''}</div>`:''}</div></section>`;
+}
 /* ---------- welcome ---------- */
 const DAYSETS={1:[3],2:[2,5],3:[1,3,5],4:[1,2,4,5],5:[1,2,3,4,5],6:[1,2,3,4,5,6],7:[1,2,3,4,5,6,0]};
 function maybeWelcome(){if(!S.onboarded&&!LOGS.length&&!S.live)openSheet({type:'welcome',goal:S.goal||3,plans:['Push','Pull','Legs']})}
@@ -1319,6 +1347,8 @@ document.addEventListener('click',ev=>{
  case'copyinvite':return copy(invite(ui.sheet),'Invite copied');
  case'togglekey':{const id=b.dataset.id,on=b.dataset.on==='1';b.disabled=true;call('/admin/keys/'+id+'/'+(on?'enable':'disable'),{method:'POST'}).then(()=>{toast(on?'Key turned on':'Key turned off');loadKeys()}).catch(()=>{toast('Could not update the key');b.disabled=false});return}
  case'delkey':{const id=b.dataset.id;return confirmBox(`Delete ${b.dataset.n}'s key?`,'Their key stops working and all their saved workouts are deleted. This cannot be undone.','Delete key and data',()=>call('/admin/keys/'+id,{method:'DELETE'}).then(()=>{toast('Key deleted');loadKeys()}).catch(()=>toast('Could not delete the key')))}
+ case'install':{const e=installEvt;if(!e)return toast(installHelp());e.prompt();e.userChoice.then(c=>{installEvt=null;if(c.outcome!=='accepted')toast('You can install GRAVIX any time from the You tab.');draw()}).catch(()=>{});return}
+ case'hideinstall':ls.set('gravix-noinstall','1');break;
  case'range':ui.range=+b.dataset.v;break;
  case'pastday':openLogEditor(null,b.dataset.d);break;
  case'newlog':openLogEditor(null);break;

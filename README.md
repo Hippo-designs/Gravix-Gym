@@ -25,8 +25,10 @@ GRAVIX is invite only. Each person signs in with their own key and only ever see
 - Keys can be turned off or deleted at any time.
 - Data is stored by a small Cloudflare Worker (`server/worker.js`). Keys are only stored as hashes.
 
-## Add it to your home screen
+## Install it as an app
 
-- **iPhone (Safari):** Share, then Add to Home Screen
-- **Android (Chrome):** menu, then Add to Home screen or Install app
-- **PC (Chrome or Edge):** the install icon in the address bar
+GRAVIX is a Progressive Web App: it installs with its own icon and window, opens offline, and syncs when you are back online.
+
+- **PC or Mac (Chrome or Edge):** open the site, sign in, then click **Install app** in the You tab, or the install icon in the address bar.
+- **iPhone (Safari):** Share, then Add to Home Screen.
+- **Android (Chrome):** menu, then Install app.
