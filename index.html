@@ -281,6 +281,12 @@ label.l{display:block;font-size:.85rem;color:var(--dim);font-weight:600;margin:1
 .sr.ok .tick{animation:pop .25s}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+.login{max-width:380px;margin:0 auto;min-height:calc(100vh - 160px);display:flex;flex-direction:column;justify-content:center;text-align:center}
+.login img{display:block;margin:0 auto 34px;max-width:70%;height:auto}
+.login h1{font-size:2.4rem;margin-bottom:6px}
+.login .l{text-align:left;margin-top:26px}
+.login .field{margin-bottom:12px;text-align:left}
+.lerr{color:var(--bad);font-weight:600;min-height:1.5em;margin-top:12px}
 /* brand */
 nav .brand{display:none;padding:2px 10px 30px}
 nav .brand img{width:150px;height:auto;display:block}
@@ -424,20 +430,123 @@ let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
 const buzz=ms=>{try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}};
 
-/* ---------- storage: Claude sync when available, this device otherwise ---------- */
-const LKEY='gymlog';
+/* ---------- storage: Claude sync on claude.ai, GitHub key sync everywhere else ---------- */
+const LKEY='gymlog',GKEY='gravix-key',GGIST='gravix-gist',GFILE='gravix-data.json',GDESC='GRAVIX gym data (synced by the GRAVIX app)';
+let tomb=[],gh={token:null,gist:null,login:null,synced:0,status:'idle'},syncT=null,syncing=null,syncAgain=false;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 function normalise(){
  S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[]}));
- S.custom=S.custom||{};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';
+ S.custom=S.custom||{};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
-function writeLocal(){try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS}))}catch(e){toast('Could not save on this device')}}
+const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
+function writeLocal(){try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS,deleted:tomb,synced:gh.synced}))}catch(e){toast('Could not save on this device')}}
+function readLocal(){try{const d=JSON.parse(ls.get(LKEY)||'null');if(d){const{logs,deleted,synced,...rest}=d;S=Object.assign(defaults(),rest);LOGS=(logs||[]).map(l=>({...l,id:l.id||'log-'+uid()}));tomb=deleted||[];gh.synced=+synced||0}}catch(e){}normalise()}
 const queue=f=>{chain=chain.then(f).catch(()=>toast('Could not sync. Check your connection.'))};
-function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;if(!cloud)return writeLocal();const d=JSON.parse(JSON.stringify(S));queue(()=>col.doc('state').set(d))}
-function save(now){dirty=true;clearTimeout(saveT);if(now||!cloud)return flush();saveT=setTimeout(flush,700)}
-function addLog(l){LOGS.push(l);LOGS.sort((a,b)=>a.date.localeCompare(b.date));if(cloud){const{id,...d}=l;queue(()=>col.doc(id).set(JSON.parse(JSON.stringify(d))))}else writeLocal()}
-function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);if(cloud)queue(()=>col.doc(id).delete());else writeLocal()}
-addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
-addEventListener('pagehide',flush);
+function flush(){clearTimeout(saveT);if(!dirty)return;dirty=false;if(!cloud){writeLocal();return syncSoon(1200)}const d=JSON.parse(JSON.stringify(S));queue(()=>col.doc('state').set(d))}
+function save(now){dirty=true;S.updated=Date.now();clearTimeout(saveT);if(now||!cloud)return flush();saveT=setTimeout(flush,700)}
+function addLog(l){LOGS.push(l);LOGS.sort((a,b)=>a.date.localeCompare(b.date));if(cloud){const{id,...d}=l;queue(()=>col.doc(id).set(JSON.parse(JSON.stringify(d))))}else{writeLocal();syncSoon(300)}}
+function delLog(id){LOGS=LOGS.filter(l=>l.id!==id);if(cloud)queue(()=>col.doc(id).delete());else{if(!tomb.includes(id))tomb.push(id);writeLocal();syncSoon(300)}}
+addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(!cloud&&gh.token)syncNow(true)}else if(!cloud&&gh.token)syncSoon(50)});
+addEventListener('pagehide',()=>{flush();if(!cloud&&gh.token)syncNow(true)});
+addEventListener('online',()=>{if(!cloud&&gh.token)syncSoon(50)});
+setInterval(()=>{if(!cloud&&gh.token&&!document.hidden)syncSoon(50)},90000);
+
+/* GitHub: data lives in one secret gist on the key owner's account */
+async function api(path,opt={}){
+ let r;try{r=await fetch('https://api.github.com'+path,{...opt,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+gh.token,...(opt.body?{'Content-Type':'application/json'}:{})}})}
+ catch(e){const x=new Error('offline');x.status=0;throw x}
+ if(!r.ok){const x=new Error('http '+r.status);x.status=r.status;throw x}
+ return r.status===204?null:r.json();
+}
+async function findGist(){
+ for(let p=1;p<=10;p++){const list=await api('/gists?per_page=100&page='+p);const g=list.find(g=>g.files&&g.files[GFILE]);if(g)return g.id;if(list.length<100)break}
+ return null;
+}
+async function readGist(id){
+ const g=await api('/gists/'+id),f=g.files&&g.files[GFILE];if(!f)return null;
+ let txt=f.content;if(f.truncated){const r=await fetch(f.raw_url,{cache:'no-store'});txt=await r.text()}
+ try{return JSON.parse(txt)}catch(e){return null}
+}
+function mergeIn(d){
+ if(!d||typeof d!=='object')return;
+ const del=new Set([...tomb,...(d.deleted||[])]);tomb=[...del];
+ const m=new Map();for(const l of [...(d.logs||[]),...LOGS])if(l&&l.id&&l.date&&Array.isArray(l.ex)&&!del.has(l.id))m.set(l.id,l);
+ LOGS=[...m.values()].sort((a,b)=>a.date.localeCompare(b.date));
+ if(d.state&&(+d.state.updated||0)>(S.updated||0)&&!dirty){S=Object.assign(defaults(),d.state);normalise()}
+}
+function syncSoon(ms){if(cloud||!gh.token)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),ms)}
+async function syncNow(leaving){
+ if(cloud||!gh.token)return;
+ if(leaving){/* best effort while the page closes: push what we have */
+  const body=JSON.stringify({files:{[GFILE]:{content:JSON.stringify(payload())}}});
+  if(gh.gist&&body.length<60000)try{fetch('https://api.github.com/gists/'+gh.gist,{method:'PATCH',keepalive:true,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+gh.token,'Content-Type':'application/json'},body})}catch(e){}
+  return;
+ }
+ if(syncing){syncAgain=true;return syncing}
+ syncing=(async()=>{
+  setStatus('syncing');
+  try{
+   const before=JSON.stringify([S,LOGS.map(l=>l.id),tomb]);
+   if(!gh.gist){gh.gist=await findGist();if(gh.gist)ls.set(GGIST,gh.gist)}
+   let remote=null;
+   if(gh.gist){try{remote=await readGist(gh.gist)}catch(e){if(e.status===404){gh.gist=null;ls.del(GGIST)}else throw e}}
+   if(remote)mergeIn(remote);
+   const out=JSON.stringify(payload());
+   if(!gh.gist){const g=await api('/gists',{method:'POST',body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:out}}})});gh.gist=g.id;ls.set(GGIST,g.id)}
+   else if(!remote||out!==JSON.stringify(remote))await api('/gists/'+gh.gist,{method:'PATCH',body:JSON.stringify({files:{[GFILE]:{content:out}}})});
+   gh.synced=Date.now();writeLocal();setStatus('ok');
+   if(JSON.stringify([S,LOGS.map(l=>l.id),tomb])!==before)softDraw();
+  }catch(e){
+   if(e.status===401){signOut('Your key no longer works. Make a new one and enter it again.');return}
+   setStatus(e.status===0?'offline':'error');
+   if(e.status===403||e.status===404)toast('Your key cannot save data. Check it has the gist permission.');
+  }finally{syncing=null;if(syncAgain){syncAgain=false;syncSoon(200)}}
+ })();
+ return syncing;
+}
+function setStatus(s){gh.status=s;const el=document.getElementById('syncline');if(el)el.textContent=syncText()}
+function syncText(){
+ const t=gh.synced?new Date(gh.synced).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):'';
+ return gh.status==='syncing'?'Syncing now':gh.status==='offline'?'Offline. Your changes are saved here and will sync when you are back online.':gh.status==='error'?'Last sync failed. It will try again shortly.':t?'Last synced at '+t+'.':'Not synced yet.';
+}
+function signOut(msg){
+ [LKEY,GKEY,GGIST].forEach(k=>ls.del(k));gh={token:null,gist:null,login:null,synced:0,status:'idle'};
+ S=defaults();LOGS=[];tomb=[];ready=false;stopRest();ui.sheet=null;drawSheet();clearInterval(liveT);
+ showLogin(msg);
+}
+
+/* ---------- login ---------- */
+function showLogin(msg){
+ $('#nav').innerHTML='';
+ $('#app').innerHTML=`<form class="login" id="login" autocomplete="on" novalidate>
+  <img src="img/logo.png" alt="GRAVIX" width="260">
+  <h1>Welcome back</h1>
+  <p class="muted">Enter your access key to open your training log.</p>
+  <input type="text" name="username" value="GRAVIX" autocomplete="username" hidden>
+  <label class="l" for="key">Access key</label>
+  <input class="field" id="key" name="password" type="password" autocomplete="current-password" spellcheck="false" autocapitalize="off" placeholder="ghp_..." required>
+  <button class="btn pri wide" id="unlock" type="submit">Unlock</button>
+  <p class="lerr" id="lerr" role="alert">${esc(msg||'')}</p>
+ </form>`;
+ setTimeout(()=>{const k=$('#key');if(k&&!matchMedia('(pointer:coarse)').matches)k.focus()},50);
+}
+document.addEventListener('submit',async ev=>{
+ if(ev.target.id!=='login')return;ev.preventDefault();
+ const key=$('#key').value.trim(),btn=$('#unlock'),err=$('#lerr');
+ if(!key){err.textContent='Enter your access key.';return}
+ btn.disabled=true;btn.textContent='Unlocking';err.textContent='';
+ gh.token=key;
+ try{
+  const u=await api('/user');gh.login=u.login;
+  gh.gist=await findGist();
+  ls.set(GKEY,key);if(gh.gist)ls.set(GGIST,gh.gist);
+  readLocal();ready=true;draw();await syncNow();
+  toast('Signed in as '+u.login);
+ }catch(e){
+  gh.token=null;btn.disabled=false;btn.textContent='Unlock';
+  err.textContent=e.status===401?'That key was not accepted. Check it and try again.':e.status===403||e.status===404?'That key does not have the gist permission. Make a new one with gist ticked.':e.status===0?'Could not reach GitHub. Check your connection and try again.':'Something went wrong. Try again in a moment.';
+ }
+});
 
 function fail(msg){$('#app').innerHTML=`<div class="loading"><div><b style="display:block;font:700 1.6rem var(--display);color:#fff;margin-bottom:6px">Could not load your workouts</b>${esc(msg)}</div></div>`}
 async function boot(){
@@ -459,11 +568,13 @@ async function boot(){
     if(first)draw();else softDraw();
    },()=>{clearTimeout(slow);fail('Check your connection, then reopen the app.')});
   }catch(e){clearTimeout(slow);fail('Check you are signed in to Claude, then reopen the app.')}
- }else{
-  try{const d=JSON.parse(localStorage.getItem(LKEY)||'null');if(d){const{logs,...rest}=d;S=Object.assign(defaults(),rest);LOGS=(logs||[]).map(l=>({...l,id:l.id||'log-'+uid()}))}}catch(e){}
-  normalise();ready=true;draw();
-  if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  return;
  }
+ if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+ gh.token=ls.get(GKEY);gh.gist=ls.get(GGIST);
+ if(!gh.token)return showLogin();
+ readLocal();ready=true;draw();syncNow();
+ api('/user').then(u=>{gh.login=u.login}).catch(()=>{});
 }
 function softDraw(){const a=document.activeElement;if(a&&a.tagName==='INPUT'){pendingDraw=true;return}draw()}
 document.addEventListener('focusout',()=>{if(pendingDraw)setTimeout(()=>{const a=document.activeElement;if(!a||a.tagName!=='INPUT'){pendingDraw=false;draw()}},50)});
@@ -600,8 +711,8 @@ function sheetHTML(){
  if(s.type==='settings')return`<h3>Settings</h3>
   <label class="l">Rest timer</label><div class="chips" style="flex-wrap:wrap">${[60,90,120,150,180,240].map(v=>`<button class="chip ${S.rest===v?'on':''}" data-a="setrest" data-v="${v}">${v<60?v+'s':Math.floor(v/60)+(v%60?':'+String(v%60).padStart(2,'0'):'')+' min'}</button>`).join('')}</div>
   <label class="l">Weight unit</label><div class="chips">${['kg','lb'].map(u=>`<button class="chip ${S.unit===u?'on':''}" data-a="setunit" data-v="${u}">${u}</button>`).join('')}</div>
-  <label class="l">Your data</label><p class="muted sm" style="margin-bottom:10px">${cloud?'Synced to your Claude account. Open this app on any device where you are signed in.':'Saved in this browser only. Export a backup to keep it safe or move it to another device.'}</p>
-  ${cloud?'':`<div class="pc-f"><button class="btn sm" data-a="export">Export backup</button><label class="btn sm" for="imp" style="cursor:pointer">Import backup</label><input type="file" id="imp" accept=".json,application/json" hidden></div>`}
+  <label class="l">Your data</label><p class="muted sm" style="margin-bottom:10px">${cloud?'Synced to your Claude account. Open this app on any device where you are signed in.':`Synced with your access key${gh.login?' on the GitHub account '+esc(gh.login):''}. Sign in with the same key on your other devices. <span id="syncline">${esc(syncText())}</span>`}</p>
+  ${cloud?'':`<div class="pc-f" style="flex-wrap:wrap"><button class="btn sm" data-a="syncnow">Sync now</button><button class="btn sm" data-a="export">Export backup</button><label class="btn sm" for="imp" style="cursor:pointer">Import backup</label><input type="file" id="imp" accept=".json,application/json" hidden></div><div style="margin-top:10px"><button class="link danger" data-a="signout">Sign out on this device</button></div>`}
   <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`;
  return'';
 }
@@ -729,6 +840,8 @@ document.addEventListener('click',ev=>{
  case'setrest':S.rest=+b.dataset.v;save();return drawSheet();
  case'setunit':S.unit=b.dataset.v;save();draw();return drawSheet();
  case'export':{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...S,logs:LOGS},null,1)],{type:'application/json'}));a.download='gravix-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();return}
+ case'syncnow':syncNow().then(()=>{if(ui.sheet)drawSheet()});return drawSheet();
+ case'signout':return confirmBox('Sign out on this device?','Your workouts stay saved in your GitHub account. You will need your access key to sign back in.','Sign out',()=>signOut());
  /* history */
  case'openlog':ui.open=ui.open===b.dataset.id?null:b.dataset.id;break;
  case'dellog':{const id=b.dataset.id;return confirmBox('Delete workout?','This removes it from History and your progress charts.','Delete',()=>{delLog(id);ui.open=null;draw()})}
@@ -748,7 +861,7 @@ document.addEventListener('input',ev=>{
 document.addEventListener('change',async ev=>{
  const t=ev.target;if(t.id!=='imp'||!t.files[0])return;
  try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.plans)||!Array.isArray(d.logs))throw 0;
-  confirmBox('Replace data on this device?',`The backup has ${d.logs.length} workouts and ${d.plans.length} plans. What is here now will be replaced.`,'Replace',()=>{const{logs,...rest}=d;S=Object.assign(defaults(),rest);LOGS=logs.map(l=>({...l,id:l.id||'log-'+uid()}));normalise();writeLocal();draw();toast('Backup imported')})}
+  confirmBox('Replace all your data?',`The backup has ${d.logs.length} workouts and ${d.plans.length} plans. Your current data will be replaced on all your devices.`,'Replace',()=>{const{logs,deleted,synced,...rest}=d;const keep=logs.map(l=>({...l,id:l.id||'log-'+uid()})),ids=new Set(keep.map(l=>l.id));tomb=[...new Set([...tomb,...LOGS.map(l=>l.id).filter(i=>!ids.has(i))])].filter(i=>!ids.has(i));S=Object.assign(defaults(),rest);LOGS=keep;normalise();S.updated=Date.now();writeLocal();syncSoon(100);draw();toast('Backup imported')})}
  catch(e){toast('That file is not a GRAVIX backup')}
 });
 document.addEventListener('keydown',ev=>{
