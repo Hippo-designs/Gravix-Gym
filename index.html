@@ -625,6 +625,13 @@ nav button.on{color:#fff}
 .linkbtn{display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border-radius:10px;font-size:.84rem;font-weight:700;color:var(--dim);border:1.5px dashed #444}
 .linkbtn svg{width:16px;height:16px}
 .linkbtn.on{color:var(--cyan);border:1.5px solid var(--cyan);background:rgba(63,212,182,.08)}
+#done{position:fixed;z-index:70;left:50%;top:calc(var(--sat) + 10px);transform:translateX(-50%);width:min(520px,calc(100% - 20px));display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:left;color:#fff;background:#2b2b2b;border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.6),inset 0 0 0 1px #3a3a3a}
+#done[hidden]{display:none}
+#done img{border-radius:10px;flex:none}
+#done .t{flex:1;min-width:0}#done b{display:block;font-weight:800}#done .t span{display:block;font-size:.86rem;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#done .now{font-size:.78rem;color:var(--dim);align-self:flex-start}
+#done.show{animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes drop{from{transform:translate(-50%,-140%)}}
 /* desktop: side rail */
 @media (min-width:900px){
   nav{top:0;right:auto;width:240px;border-top:0;border-right:1px solid #2a2a2a;padding:30px 16px;background:#1a1a1a}
@@ -655,6 +662,7 @@ nav button.on{color:#fff}
 <main id="app"><div class="loading"><div><img src="img/logo.png" alt="GRAVIX" width="220" style="display:block;margin:0 auto 26px"><div class="spin"></div>Loading your workouts</div></div></main>
 <div id="rest" hidden></div>
 <div id="resume" hidden></div>
+<button id="done" hidden data-a="hidedone" aria-live="assertive"></button>
 <div id="sheet" hidden></div>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <nav id="nav" aria-label="Main"></nav>
@@ -1501,7 +1509,7 @@ function askNotify(){
  try{Notification.requestPermission().then(r=>{S.notify=r==='granted';save();if(r==='granted')toast('Rest alerts are on. You will see your rest time on your lock screen.')})}catch(e){}
 }
 function wakeAudio(){if(S.sound===false)return;try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(e){}}
-function beep(){if(S.sound===false||!actx)return;try{const t=actx.currentTime;[[880,0],[1175,.18],[1568,.36]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.35,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.16);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.18)})}catch(e){}}
+function beep(){if(S.sound===false||!actx)return;try{if(actx.state==='suspended')actx.resume();const t=actx.currentTime;[[880,0],[1175,.16],[1568,.32],[880,.75],[1175,.91],[1568,1.07]].forEach(([f,d])=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;g.gain.setValueAtTime(.0001,t+d);g.gain.exponentialRampToValueAtTime(.6,t+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t+d+.22);o.connect(g).connect(actx.destination);o.start(t+d);o.stop(t+d+.24)})}catch(e){}}
 function nextUp(i,j){const L=S.live;if(!L)return null;const o=liveOrder(),p=o.findIndex(([x,k])=>x===i&&k===j);for(let q=p+1;q<o.length;q++){const[x,k]=o[q],e=L.ex[x];if(!e.sets[k].ok){const s=e.sets[k];return{n:e.n,t:s.w?'warm-up set':`set ${setLabel(e.sets,k)} of ${work(e.sets).length}`}}}return null}
 function restAfter(i,j){const L=S.live,e=L.ex[i];if(!e.g)return true;const m=L.ex.map((x,k)=>[x,k]).filter(([x])=>x.g===e.g&&x.sets.length>j);return m[m.length-1][1]===i}
 async function restNote(kind){
@@ -1510,18 +1518,24 @@ async function restNote(kind){
   if(kind==='close'){for(const x of await reg.getNotifications({tag:'gravix-rest'}))x.close();return}
   const nx=restInfo,nt=nx?`Next: ${nx.n}, ${nx.t}`:'Next set';
   const base={tag:'gravix-rest',icon:'icon-192.png',badge:'img/badge-96.png',data:{url:location.href}};
-  if(kind==='end')return reg.showNotification('Rest over. Time to lift',{...base,renotify:true,body:nt,vibrate:[300,120,300,120,300]});
+  if(kind==='end'){for(const x of await reg.getNotifications({tag:'gravix-rest'}))x.close();return reg.showNotification('Rest over. Time to lift',{...base,tag:'gravix-done',renotify:true,silent:false,requireInteraction:false,body:nt,vibrate:[400,150,400,150,400]})}
   const left=Math.max(0,restEnd-Date.now()),at=new Date(restEnd).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
   const N=16,fill=Math.max(0,Math.min(N,Math.ceil(left/(restLen*1000)*N)));
   await reg.showNotification(`Rest Timer\u2003\u2003${clock(left)}`,{...base,renotify:false,silent:true,body:`${'\u2588'.repeat(fill)}${'\u2591'.repeat(N-fill)}\n${nt}. Back on it at ${at}`,timestamp:restEnd,actions:[{action:'add',title:'+30 sec'},{action:'skip',title:'Skip rest'}]});
  }catch(e){}
 }
-function startRest(i,j,secs){restLen=secs||S.rest;restEnd=Date.now()+restLen*1000;restInfo=i!=null?nextUp(i,j):null;noteAt=0;clearInterval(restT);restT=setInterval(tickRest,250);tickRest();updResume()}
+let doneT=null;
+function doneBanner(){
+ const el=$('#done'),nx=restInfo;
+ el.innerHTML=`<img src="icon-192.png" alt="" width="40" height="40"><div class="t"><b>Rest over. Time to lift</b><span>${esc(nx?`Next: ${nx.n}, ${nx.t}`:'Next set')}</span></div><span class="now">now</span>`;
+ el.hidden=false;el.classList.remove('show');void el.offsetWidth;el.classList.add('show');clearTimeout(doneT);doneT=setTimeout(()=>{el.hidden=true},6000);
+}
+function startRest(i,j,secs){$('#done').hidden=true;restLen=secs||S.rest;restEnd=Date.now()+restLen*1000;restInfo=i!=null?nextUp(i,j):null;noteAt=0;clearInterval(restT);restT=setInterval(tickRest,250);tickRest();updResume()}
 function stopRest(){const was=restEnd;clearInterval(restT);restEnd=0;$('#rest').hidden=true;if(was)restNote('close');updResume()}
 function tickRest(){
  const el=$('#rest'),left=Math.max(0,restEnd-Date.now());
  if(!restEnd)return;
- if(!left){clearInterval(restT);restEnd=0;el.hidden=true;buzz([300,120,300,120,300]);if(document.hidden)restNote('end');else{beep();restNote('close');toast('Rest over. Time for your next set.')}updResume();return}
+ if(!left){clearInterval(restT);restEnd=0;el.hidden=true;buzz([400,150,400,150,400]);beep();if(document.hidden)restNote('end');else{restNote('close');doneBanner()}updResume();return}
  if(document.hidden&&Date.now()-noteAt>=3000){noteAt=Date.now();restNote('tick')}
  const f=left/(restLen*1000);
  if(el.hidden||!el.firstChild){el.hidden=false;el.innerHTML=`<div class="rt-top"><img src="icon-192.png" alt="" width="40" height="40"><div class="rt-t"><b>Rest Timer</b><span id="rnext"></span></div><span class="time" id="rt" role="timer" aria-label="Rest time left"></span></div><div class="rt-bar"><i id="rbar"></i></div><div class="rt-b"><button data-a="rest-" aria-label="15 seconds less">−15s</button><button data-a="rest+" aria-label="15 seconds more">+15s</button><button class="x" data-a="skiprest">Skip rest</button></div>`}
@@ -1708,8 +1722,8 @@ document.addEventListener('click',ev=>{
  case'exmv':{const d=+b.dataset.d,k=i+d;if(k<0||k>=L.ex.length)return;[L.ex[i],L.ex[k]]=[L.ex[k],L.ex[i]];normGroups(L.ex);save();closeSheet();draw();return}
  case'finish':return finish();
  case'discard':return confirmBox('Discard workout?','Nothing from this session will be saved.','Discard',()=>{S.live=null;stopRest();save(true);draw()});
- case'rest-':restEnd-=15000;restLen=Math.max(15,restLen-15);return tickRest();
- case'rest+':restEnd+=15000;restLen+=15;return tickRest();
+ case'rest-':if(!restEnd)return;restEnd-=15000;restLen=Math.max(15,restLen-15);return tickRest();
+ case'rest+':if(!restEnd)return;restEnd+=15000;restLen+=15;return tickRest();
  case'skiprest':return stopRest();
  /* plans */
  case'edit':{const p=S.plans.find(p=>p.id===b.dataset.id);ui.ed={id:p?p.id:'',name:p?p.name:'',ex:p?[...p.ex]:[],g:p?p.ex.map((_,k)=>(p.g&&p.g[k])||null):[],days:p?[...p.days]:[]};ui.tab='plans';break}
@@ -1755,6 +1769,7 @@ document.addEventListener('click',ev=>{
  case'delkey':{const id=b.dataset.id;return confirmBox(`Delete ${b.dataset.n}'s key?`,'Their key stops working and all their saved workouts are deleted. This cannot be undone.','Delete key and data',()=>call('/admin/keys/'+id,{method:'DELETE'}).then(()=>{toast('Key deleted');loadKeys()}).catch(()=>toast('Could not delete the key')))}
  case'install':{const e=installEvt;if(!e)return toast(installHelp());e.prompt();e.userChoice.then(c=>{installEvt=null;if(c.outcome!=='accepted')toast('You can install GRAVIX any time from the More tab.');draw()}).catch(()=>{});return}
  case'hideinstall':ls.set('gravix-noinstall','1');break;
+ case'hidedone':$('#done').hidden=true;return;
  case'range':ui.range=+b.dataset.v;break;
  case'quick':return openSheet({type:'quick'});
  case'plansheet':return openSheet({type:'plan',id:b.dataset.id});
