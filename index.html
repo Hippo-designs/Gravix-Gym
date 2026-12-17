@@ -338,7 +338,15 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .bodies figcaption{font-size:.82rem;color:var(--dim);font-weight:600;margin-top:6px}
 .body{width:100%;height:auto;display:block}
 .body path{stroke:var(--s1);stroke-width:1.6;stroke-linejoin:round;transition:fill .35s}
-.bodies.mini{gap:4px}.bodies.mini figcaption{display:none}
+.bodies.mini{display:grid;gap:4px;margin:0 auto;font-size:inherit}.bodies.mini figcaption{display:none}
+.body2 .sil{fill:#2a2a2a;stroke:none}
+.body2 path.mu{stroke:var(--s1);stroke-width:1.1}
+.body2 .ln{stroke:var(--s1);stroke-width:1;fill:none;opacity:.8}
+.body2 path.mu.sel{stroke:#fff;stroke-width:1.4}
+.bodytog{display:flex;gap:4px;justify-content:center;margin:0 auto 14px;background:var(--s2);border-radius:999px;padding:3px;width:max-content}
+.bodytog button{border:0;background:none;color:var(--dim);font:600 .8rem var(--body,inherit);padding:6px 14px;border-radius:999px;cursor:pointer}
+.bodytog button.on{background:var(--ink);color:var(--bg)}
+.mmap{width:220px;max-width:70%;margin:8px auto 0}.mmap .bodies{max-width:none;gap:8px}.heads{margin-top:14px}.heads .mbar span{min-width:150px}
 .bodycard{padding:20px 16px}
 .bodycard .bodies{max-width:300px}
 .bodystat{display:flex;align-items:center;gap:12px;justify-content:center;margin-top:16px}
@@ -1092,6 +1100,142 @@ function bodySVG(side,counts,opts={}){
  return`<svg class="body" viewBox="36 4 128 376" role="img" aria-label="${side==='front'?'Front':'Back'} of body">${s}</svg>`;
 }
 
+/* GRAVIX detailed anatomy: left half drawn (viewer's left), mirrored for the right. Each part: [head id, path]. */
+const B2={
+ front:{
+  sil:'M100 6C88 6 82 15 82 28C82 38 86 45 90 49L90 56C82 60 70 61 60 63C49 66 43 74 41 86C39 98 39 112 38 126C36 140 34 152 33 166C31 182 29 198 28 214C26 222 25 232 27 240C30 246 35 244 36 236C38 226 38 218 40 212C43 196 46 180 49 166C51 156 53 146 56 136C58 128 61 120 63 112C65 126 66 140 68 152C66 166 63 180 63 196C62 224 64 252 68 278C70 290 70 300 70 312C70 336 72 358 74 378C74 386 70 392 66 396C66 400 72 402 80 400C84 398 86 392 86 384C86 362 88 338 88 314C88 302 90 292 90 282C92 260 94 236 96 214C97 208 98 204 100 203Z',
+  parts:[
+   ['traps_up','M88 54C84 58 76 60 66 62C76 63 86 64 92 66L92 58Z'],
+   ['delt_front','M66 64C58 66 52 72 50 80C50 88 52 96 56 102C60 92 64 84 70 78C74 74 76 68 74 64Z'],
+   ['delt_side','M50 80C44 86 42 96 43 106C45 112 49 112 52 106C53 100 54 94 56 102C52 96 50 88 50 80Z'],
+   ['pec_upper','M76 66C84 65 92 66 99 68L99 80C90 78 80 79 70 83C69 76 71 70 76 66Z'],
+   ['pec_lower','M70 85C80 81 90 80 99 82L99 104C92 108 84 110 76 106C68 102 64 96 63 92C64 89 66 87 70 85Z'],
+   ['serratus','M63 100L70 106L64 110ZM64 112L72 116L66 120ZM66 122L74 126L68 130Z'],
+   ['bi_long','M47 108C43 118 42 130 43 142C44 148 46 152 48 154C48 140 49 126 51 112Z'],
+   ['bi_short','M53 110C57 118 58 130 56 142C55 148 52 152 50 155C50 140 50 126 51 112Z'],
+   ['brachialis','M42 136C40 144 40 152 41 158L46 156C44 150 43 144 42 136Z'],
+   ['brachiorad','M41 160C37 170 34 184 33 198C33 204 34 208 35 210C38 194 41 178 45 164Z'],
+   ['fa_flex','M47 162C46 176 43 192 40 210L37 212C38 196 41 180 45 164Z'],
+   ['abs','M89 108H99V121H89ZM89 124H99V137H89ZM89 140H99V154H90ZM90 157H99V188C95 184 92 176 91 168Z'],
+   ['obliques','M74 110C80 112 85 112 87 112L87 168C82 166 78 160 74 152C70 142 69 128 70 118C71 114 72 112 74 110Z'],
+   ['vast_lat','M68 196C63 214 63 238 66 260C68 272 71 282 74 288L78 282C75 262 74 240 76 218C76 208 73 200 68 196Z'],
+   ['rect_fem','M79 194C76 214 76 240 78 262C79 274 81 282 83 288L87 288C89 270 90 248 89 226C88 212 85 200 79 194Z'],
+   ['vast_med','M88 248C93 256 94 268 92 280C90 288 86 292 83 292C85 282 87 266 88 248Z'],
+   ['adductors','M89 200C94 204 97 210 98 218C96 232 93 242 89 248C89 232 88 214 86 202Z'],
+   ['tibialis','M74 304C72 324 72 346 74 366C75 374 76 380 78 384L82 384C81 360 80 330 80 306Z'],
+   ['gastro_med','M83 304C89 316 90 332 88 348C87 356 85 362 84 366C83 344 82 324 83 304Z']
+  ],
+  lines:'M99 68V188M89 121H99M89 137H99M90 154H99'
+ },
+ back:{
+  sil:null,
+  parts:[
+   ['traps_up','M92 50C88 58 78 62 66 64C78 66 90 68 99 72L99 50Z'],
+   ['traps_mid','M99 74C90 70 80 69 72 72C78 80 88 88 99 94Z'],
+   ['traps_low','M99 96C93 100 89 104 87 108C91 118 95 128 99 136Z'],
+   ['delt_rear','M64 66C56 68 50 74 48 82C48 90 51 96 55 100C59 90 64 84 70 80C72 74 70 68 64 66Z'],
+   ['delt_side','M48 82C43 88 42 98 43 106C45 112 49 112 52 106C53 100 54 98 55 100C51 96 48 90 48 82Z'],
+   ['infra','M72 76C80 80 85 88 85 96C80 100 74 100 69 96C67 90 68 82 72 76Z'],
+   ['teres','M67 98C72 102 78 102 82 100C80 106 74 110 68 110C65 106 65 102 67 98Z'],
+   ['lats','M66 112C72 112 80 110 86 108C90 118 93 128 94 138L94 158C88 162 80 162 74 156C68 146 64 132 64 120C64 116 65 114 66 112Z'],
+   ['erectors','M92 140C94 148 95 160 95 170L99 176V138C97 138 94 139 92 140Z'],
+   ['tri_lat','M46 108C42 118 41 130 42 140C43 146 45 150 47 152C47 138 48 124 50 112Z'],
+   ['tri_long','M52 106C57 114 58 128 56 140C55 148 52 154 49 156C48 140 49 124 51 110Z'],
+   ['tri_med','M42 142C41 150 42 156 44 160L48 158C45 154 43 148 42 142Z'],
+   ['fa_ext','M43 162C39 174 35 188 34 202C34 206 35 210 36 212C40 196 44 180 48 166Z'],
+   ['obliques','M66 122C64 134 66 148 72 160C70 162 68 164 67 166C63 154 62 138 64 124Z'],
+   ['glute_med','M68 168C76 164 86 166 95 170C88 176 78 180 70 182C68 178 67 172 68 168Z'],
+   ['glute_max','M70 184C80 178 90 176 99 178V214C90 220 80 220 73 214C67 206 66 194 70 184Z'],
+   ['adductors','M94 218C97 224 98 232 97 240L92 250C92 238 92 228 94 218Z'],
+   ['bi_fem','M70 222C66 242 67 262 71 278C73 286 76 292 79 294L83 290C80 268 80 244 81 224C77 222 73 222 70 222Z'],
+   ['semi','M83 224C88 234 91 250 91 266C91 278 88 288 85 294L83 290C85 268 85 244 83 224Z'],
+   ['gastro_lat','M72 302C67 316 67 332 70 344C73 350 77 352 80 352C80 334 80 318 80 302Z'],
+   ['gastro_med','M82 302C90 312 93 326 91 340C89 350 85 354 82 354C82 336 82 318 82 302Z'],
+   ['soleus','M71 348C73 362 75 372 78 380L84 380C87 370 89 358 90 346C87 352 84 356 81 356C77 356 73 352 71 348Z']
+  ],
+  lines:'M99 72V176'
+ }
+};
+B2.back.sil=B2.front.sil;
+const HEAD={traps_up:['Back','Upper traps'],traps_mid:['Back','Middle traps'],traps_low:['Back','Lower traps'],lats:['Back','Lats'],teres:['Back','Teres'],infra:['Back','Infraspinatus'],erectors:['Back','Lower back'],
+ delt_front:['Shoulders','Front delts'],delt_side:['Shoulders','Side delts'],delt_rear:['Shoulders','Rear delts'],
+ pec_upper:['Chest','Upper chest'],pec_lower:['Chest','Mid and lower chest'],serratus:['Chest','Serratus'],
+ bi_long:['Biceps','Biceps long head'],bi_short:['Biceps','Biceps short head'],brachialis:['Biceps','Brachialis'],
+ tri_long:['Triceps','Triceps long head'],tri_lat:['Triceps','Triceps lateral head'],tri_med:['Triceps','Triceps medial head'],
+ brachiorad:['Forearms','Brachioradialis'],fa_flex:['Forearms','Forearm flexors'],fa_ext:['Forearms','Forearm extensors'],
+ abs:['Abs','Abs'],obliques:['Abs','Obliques'],
+ rect_fem:['Quads','Rectus femoris'],vast_lat:['Quads','Outer quad'],vast_med:['Quads','Inner quad'],
+ glute_max:['Glutes','Glute max'],glute_med:['Glutes','Glute medius'],adductors:['Glutes','Adductors'],
+ bi_fem:['Hamstrings','Outer hamstring'],semi:['Hamstrings','Inner hamstrings'],
+ gastro_med:['Calves','Inner calf'],gastro_lat:['Calves','Outer calf'],soleus:['Calves','Soleus'],tibialis:['Calves','Tibialis']};
+function body2SVG(side,opts={}){
+ const g=B2[side],part=(d,f,cls,t)=>`<path d="${d}" fill="${f}" class="${cls}"><title>${t}</title></path><path d="${mirror2(d)}" fill="${f}" class="${cls}"><title>${t}</title></path>`;
+ let s=`<path d="${g.sil}" class="sil"/><path d="${mirror2(g.sil)}" class="sil"/><ellipse cx="100" cy="27" rx="15" ry="20" class="sil"/>`;
+ for(const [id,d] of g.parts){const [grp,name]=HEAD[id];s+=part(d,opts.fill?opts.fill(id,grp):'#555','mu '+(opts.sel===grp?'sel':''),opts.title?opts.title(id,grp,name):name)}
+ s+=`<path d="${g.lines}" class="ln"/>`;
+ return`<svg class="body body2" viewBox="20 2 160 404" role="img" aria-label="${side==='front'?'Front':'Back'} of body, detailed">${s}</svg>`;
+}
+const mirror2=d=>d.replace(/([MLCQSHVZ])/g,' $1 ').replace(/-?\d*\.?\d+/g,'$& ').trim().replace(/\s+/g,' ').split(' ').reduce((a,t)=>{
+ if(/^[A-Z]$/.test(t)){a.cmd=t;a.i=0;a.o.push(t);return a}
+ const n=+t;if(a.cmd==='H'){a.o.push(200-n)}else if(a.cmd==='V'){a.o.push(n)}else{a.o.push(a.i%2===0?200-n:n);a.i++}return a},{o:[],cmd:'',i:0}).o.join(' ');
+/* which heads an exercise mostly hits; anything not matched counts for every head of its muscle group */
+const HEAD_RULES=[
+ ['Shoulders',/shrug/i,['traps_up']],
+ ['Shoulders',/upright/i,['delt_side','traps_up']],
+ ['Shoulders',/lateral|side raise|lean.?away|y.?raise|upright/i,['delt_side']],
+ ['Shoulders',/rear|face pull|reverse (pec|fly)|reverse cable/i,['delt_rear']],
+ ['Shoulders',/front raise/i,['delt_front']],
+ ['Shoulders',/press|arnold|landmine|pike|handstand|push/i,['delt_front','delt_side']],
+ ['Chest',/incline|low.?to.?high|reverse.?grip bench/i,['pec_upper','delt_front']],
+ ['Chest',/decline|dip|high.?to.?low/i,['pec_lower']],
+ ['Chest',/pullover/i,['pec_lower','lats','serratus']],
+ ['Chest',/.*/,['pec_upper','pec_lower']],
+ ['Biceps',/hammer|reverse|zottman|cross.?body/i,['brachialis','brachiorad']],
+ ['Biceps',/preacher|spider|concentration|scott/i,['bi_short']],
+ ['Biceps',/incline|drag|bayesian|behind/i,['bi_long']],
+ ['Biceps',/.*/,['bi_long','bi_short']],
+ ['Triceps',/overhead|french|skull|lying|pullover|jm press/i,['tri_long','tri_med']],
+ ['Triceps',/pushdown|push.?down|kickback|reverse.?grip/i,['tri_lat','tri_med']],
+ ['Triceps',/.*/,['tri_long','tri_lat','tri_med']],
+ ['Back',/shrug|upright/i,['traps_up']],
+ ['Back',/deadlift|good morning|back extension|hyperextension|superman|rack pull/i,['erectors','glute_max','bi_fem','semi']],
+ ['Back',/pull.?up|chin.?up|pulldown|pull.?down|straight.?arm|pullover|lat /i,['lats','teres']],
+ ['Back',/row|seal|t.?bar|inverted/i,['traps_mid','lats','teres','delt_rear']],
+ ['Back',/.*/,['traps_mid','lats']],
+ ['Forearms',/reverse wrist|wrist extension|reverse curl/i,['fa_ext','brachiorad']],
+ ['Forearms',/wrist curl|grip|gripper/i,['fa_flex']],
+ ['Forearms',/.*/,['fa_flex','fa_ext','brachiorad']],
+ ['Abs',/bicycle/i,['abs','obliques']],
+ ['Abs',/oblique|side|twist|woodchop|russian|pallof|windmill/i,['obliques']],
+ ['Abs',/.*/,['abs']],
+ ['Quads',/extension/i,['rect_fem','vast_lat','vast_med']],
+ ['Quads',/sissy|spanish/i,['rect_fem','vast_med']],
+ ['Quads',/split|lunge|step|bulgarian/i,['vast_lat','vast_med','glute_max']],
+ ['Quads',/.*/,['vast_lat','vast_med','rect_fem','glute_max','adductors']],
+ ['Hamstrings',/romanian|rdl|stiff|good morning|deadlift/i,['bi_fem','semi','glute_max','erectors']],
+ ['Hamstrings',/swing|pull.?through/i,['glute_max','bi_fem','semi']],
+ ['Hamstrings',/.*/,['bi_fem','semi']],
+ ['Glutes',/abduct|clam|band walk|lateral walk|side.?lying|fire hydrant/i,['glute_med']],
+ ['Glutes',/adduct|copenhagen/i,['adductors']],
+ ['Glutes',/sumo/i,['glute_max','adductors','erectors']],
+ ['Glutes',/.*/,['glute_max']],
+ ['Calves',/seated|soleus/i,['soleus']],
+ ['Calves',/tibialis|toe raise|dorsi/i,['tibialis']],
+ ['Calves',/.*/,['gastro_med','gastro_lat','soleus']]
+];
+const headCache=new Map();
+function headsOf(n){
+ if(headCache.has(n))return headCache.get(n);
+ const g=muscle(n);let r=null;
+ for(const [grp,re,ids] of HEAD_RULES)if(grp===g&&re.test(n)){r=ids;break}
+ if(!r)r=Object.keys(HEAD).filter(k=>HEAD[k][0]===g);
+ headCache.set(n,r);return r;
+}
+function headSets(days){const from=Date.now()-days*864e5,c={};Object.keys(HEAD).forEach(k=>c[k]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{if(isCardio(e.n))return;const n=work(e.sets).length;if(n)for(const h of headsOf(e.n))c[h]+=n}));return c}
+const detailOn=()=>S.bodyDetail!==false;
+function bodyPair2(o={}){return`<div class="bodies ${o.cls||''}"><figure>${body2SVG('front',o)}<figcaption>Front</figcaption></figure><figure>${body2SVG('back',o)}<figcaption>Back</figcaption></figure></div>`}
+const bodyToggle=()=>`<div class="bodytog" role="group" aria-label="Body map detail">${[[0,'Simple'],[1,'Detailed']].map(([v,t])=>`<button class="${detailOn()==!!v?'on':''}" data-a="bodyd" data-v="${v}">${t}</button>`).join('')}</div>`;
+
 const LEVELS=[[0,'None'],[1,'1 to 3'],[4,'4 to 7'],[8,'8 to 11'],[12,'12 or more']];
 function muscleSets(days){const from=Date.now()-days*864e5,c={};MUSCLES.forEach(m=>c[m]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{const m=muscle(e.n);if(m in c)c[m]+=work(e.sets).length}));return c}
 function bodyPair(c,o={}){return`<div class="bodies ${o.cls||''}"><figure>${bodySVG('front',c,o)}<figcaption>Front</figcaption></figure><figure>${bodySVG('back',c,o)}<figcaption>Back</figcaption></figure></div>`}
@@ -1364,7 +1508,7 @@ function vDash(){
 function muscleCard(){
  const mr=muscleRanks(),bw=bwNow(),fill=m=>{const t=mr[m].tier;return t<0?'#3b3b3b':MTIERS[t][1]};
  const rows=MUSCLES.map(m=>[m,mr[m]]).sort((a,b)=>b[1].score-a[1].score);
- return`<section class="card bodycard">${bodyPair({},{fill})}
+ return`<section class="card bodycard">${bodyToggle()}${detailOn()?bodyPair2({fill:(id,g)=>fill(g),title:(id,g,n)=>n+': '+(mr[g].tier<0?'unranked':MTIERS[mr[g].tier][0])}):bodyPair({},{fill})}
  <div class="lvl">${MTIERS.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
  ${bw?'':`<p class="muted sm" style="text-align:center;margin-top:12px">Add your body weight in More to rank your strength. Until then, ranks only use how much you train and stop at Silver.</p>`}</section>
  <div class="list" style="margin-top:12px">${rows.map(([m,r])=>{const t=r.tier,nx=t>=0&&t<6?(r.score-MCUT[t])/(MCUT[t+1]-MCUT[t]):t===6?1:0;return`<button class="lrow mrow" data-a="muscle" data-m="${m}"><span class="mgem" style="--c:${t<0?'#3b3b3b':MTIERS[t][1]}"></span><div class="t"><b>${m}</b><span>${t<0?'Not trained yet':MTIERS[t][0]+(r.pct!=null?`, stronger than about ${r.pct}%`:'')}</span><i class="mbar2"><u style="width:${Math.round(nx*100)}%;background:${t<0?'#555':MTIERS[t][1]}"></u></i></div>${ic('chev')}</button>`}).join('')}</div>`;
@@ -1460,7 +1604,7 @@ function vStats(){
  return`<h2>Muscle Map</h2>
  <div class="seg">${[['rank','Ranks'],['sets','Sets trained']].map(([v,t])=>`<button class="${mm===v?'on':''}" data-a="mmode" data-v="${v}">${t}</button>`).join('')}</div>
  ${mm==='rank'?muscleCard():`<div class="seg sm" role="tablist">${[[7,'7 days'],[30,'30 days'],[90,'3 months']].map(([v,t])=>`<button class="${range===v?'on':''}" data-a="range" data-v="${v}" role="tab" aria-selected="${range===v}">${t}</button>`).join('')}</div>
- <section class="card bodycard">${bodyPair(c)}<div class="bodystat"><b>${trainedMuscles}</b><span>of ${MUSCLES.length} muscle groups trained in the last ${range===90?'3 months':range+' days'}</span></div>${legend()}</section>`}
+ <section class="card bodycard">${bodyToggle()}${detailOn()?(hc=>bodyPair2({fill:id=>shade(hc[id]),title:(id,g,n)=>n+': '+hc[id]+' sets'}))(headSets(range)):bodyPair(c)}<div class="bodystat"><b>${trainedMuscles}</b><span>of ${MUSCLES.length} muscle groups trained in the last ${range===90?'3 months':range+' days'}</span></div>${legend()}</section>`}
  <h2>Sets per Muscle</h2><div class="card">${rows.map(([m,v])=>`<div class="mbar ${v?'':'zero'}"><span>${m}</span><i><u style="width:${v/mx*100}%;background:${v?shade(Math.max(v,12*(v/mx))):''}"></u></i><b>${v}</b></div>`).join('')}</div>
  <h2>Weekly Summary</h2><section class="card">
   <div class="seg sm">${[['n','Workouts'],['v','Volume'],['m','Duration']].map(([k,t])=>`<button class="${wm===k?'on':''}" data-a="wmetric" data-v="${k}">${t}</button>`).join('')}</div>
@@ -1600,6 +1744,7 @@ function sheetHTML(){
   <div class="mbd"><div class="stat"><b>${r.L!=null?r.lvl:'–'}</b><span>Strength for your size${r.pct!=null?`, stronger than about ${r.pct}% of lifters`:''}</span></div><div class="stat"><b>${fmt(Math.round(r.wk*10)/10)}</b><span>Sets a week, last 4 weeks</span></div></div>
   ${r.ex?`<p class="muted sm" style="margin:10px 0 0">Based on your ${esc(r.ex)}: about ${fmt(Math.round(r.e1))} ${u} one-rep max${bw?`, ${(r.e1/bw.w).toFixed(2)} times your body weight`:''}.</p>`:''}
   <label class="l">${nt?`To reach ${nt}`:'Next step'}</label><p>${how}</p>
+  ${(()=>{const hc=headSets(28),ids=Object.keys(HEAD).filter(k=>HEAD[k][0]===s.m),mx=Math.max(1,...ids.map(k=>hc[k]));return`<label class="l">Heads and parts, sets in the last 4 weeks</label><div class="mmap">${bodyPair2({cls:'mini',fill:(id,g)=>g===s.m?shade(hc[id]):'#333',title:(id,g,n)=>n+': '+hc[id]+' sets'})}</div><div class="heads">${ids.map(k=>`<div class="mbar ${hc[k]?'':'zero'}"><span>${HEAD[k][1]}</span><i><u style="width:${hc[k]/mx*100}%;background:${hc[k]?shade(Math.max(hc[k],4)):''}"></u></i><b>${hc[k]}</b></div>`).join('')}</div>`})()}
   ${keys.length?`<label class="l">Lifts that rank ${s.m.toLowerCase()}</label><div class="chips" style="flex-wrap:wrap">${keys.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>`:''}
   <p class="muted sm" style="margin-top:14px">Your rank mixes how strong your best lift is for your body weight, sex and age (three quarters) with how many sets you do each week (one quarter). Strength levels are estimates based on common strength standards.</p>
   <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`}
@@ -1915,6 +2060,7 @@ document.addEventListener('click',ev=>{
  case'hidedone':$('#done').hidden=true;return;
  case'range':ui.range=+b.dataset.v;break;
  case'mmode':ui.mmode=b.dataset.v;break;
+ case'bodyd':S.bodyDetail=b.dataset.v==='1';save();break;
  case'muscle':return openSheet({type:'muscle',m:b.dataset.m});
  case'quick':return openSheet({type:'quick'});
  case'plansheet':return openSheet({type:'plan',id:b.dataset.id});
