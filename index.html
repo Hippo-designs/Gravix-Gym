@@ -632,6 +632,25 @@ nav button.on{color:#fff}
 #done .now{font-size:.78rem;color:var(--dim);align-self:flex-start}
 #done.show{animation:drop .35s cubic-bezier(.2,.9,.3,1.2)}
 @keyframes drop{from{transform:translate(-50%,-140%)}}
+.ladder{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:0}
+.ladder div{display:flex;flex-direction:column;align-items:center;padding:10px 2px 8px;border-radius:12px;opacity:1}
+.ladder div .emb{margin-bottom:4px}
+.ladder div:not(.got) b,.ladder div:not(.got) em{opacity:.45}
+.ladder div.cur{background:var(--s1);box-shadow:inset 0 0 0 1.5px var(--line2)}
+.emb.legend{filter:drop-shadow(0 0 10px rgba(255,210,122,.7))}
+@media(max-width:420px){.ladder{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.bcat{display:flex;justify-content:space-between;align-items:baseline;font:700 1.05rem var(--display);margin:22px 0 10px;color:var(--ink2)}
+.bcat span{font:500 .85rem var(--body);color:var(--dim)}
+.mgem{flex:none;width:30px;height:34px;background:var(--c);clip-path:polygon(50% 0,100% 22%,100% 70%,50% 100%,0 70%,0 22%)}
+.mgem.big{width:52px;height:58px}
+.mrow .t span{display:block}
+.mbar2{display:block;height:5px;border-radius:5px;background:#3a3a3a;margin-top:6px;overflow:hidden}
+.mbar2 u{display:block;height:100%;border-radius:5px}
+.mhead{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.mhead h3{margin:0!important}
+.mbd{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mbd .stat{background:#2a2a2a}
+.mbd .stat b{font-size:1.3rem}
 /* desktop: side rail */
 @media (min-width:900px){
   nav{top:0;right:auto;width:240px;border-top:0;border-right:1px solid #2a2a2a;padding:30px 16px;background:#1a1a1a}
@@ -1069,7 +1088,7 @@ function bodySVG(side,counts,opts={}){
  const g=BODY[side];let s='';
  const path=(d,f,cls,t)=>`<path d="${d}" fill="${f}" class="${cls}">${t?`<title>${t}</title>`:''}</path><path d="${mirror(d)}" fill="${f}" class="${cls}">${t?`<title>${t}</title>`:''}</path>`;
  for(const d of g.neutral)s+=path(d,'#2c2c2c','nt');
- for(const [m,ds] of Object.entries(g)){if(m==='neutral')continue;const n=counts[m]||0;for(const d of ds)s+=path(d,shade(n),'mu '+(opts.sel===m?'sel':''),m+': '+n+' sets')}
+ for(const [m,ds] of Object.entries(g)){if(m==='neutral')continue;const n=counts[m]||0;for(const d of ds)s+=path(d,opts.fill?opts.fill(m):shade(n),'mu '+(opts.sel===m?'sel':''),opts.fill?m:m+': '+n+' sets')}
  return`<svg class="body" viewBox="36 4 128 376" role="img" aria-label="${side==='front'?'Front':'Back'} of body">${s}</svg>`;
 }
 
@@ -1078,12 +1097,56 @@ function muscleSets(days){const from=Date.now()-days*864e5,c={};MUSCLES.forEach(
 function bodyPair(c,o={}){return`<div class="bodies ${o.cls||''}"><figure>${bodySVG('front',c,o)}<figcaption>Front</figcaption></figure><figure>${bodySVG('back',c,o)}<figcaption>Back</figcaption></figure></div>`}
 const legend=()=>`<div class="lvl">${LEVELS.map(([n,t])=>`<span><i style="background:${shade(n)}"></i>${t}</span>`).join('')}</div>`;
 
+/* ---------- muscle ranks: strength for your size plus how much you train ---------- */
+/* Typical one-rep max as a multiple of body weight for an adult man, at five levels:
+   beginner, novice, intermediate, advanced, elite. Rough averages of common strength standards. */
+const STD={
+ 'Bench press':['Chest',[.5,.75,1,1.5,2]],'Smith machine bench press':['Chest',[.5,.75,1,1.45,1.9]],'Incline bench press':['Chest',[.4,.65,.85,1.25,1.65]],'Dumbbell bench press':['Chest',[.17,.28,.4,.55,.72]],'Incline dumbbell press':['Chest',[.17,.27,.38,.55,.72]],'Chest press machine':['Chest',[.4,.6,.9,1.25,1.6]],
+ 'Squat':['Quads',[.75,1.25,1.5,2.25,2.75]],'Front squat':['Quads',[.6,.9,1.25,1.75,2.25]],'Smith machine squat':['Quads',[.7,1.1,1.45,2.1,2.6]],'Leg press':['Quads',[1.25,2,3,4,5.25]],'Hack squat machine':['Quads',[.75,1.25,1.75,2.5,3.25]],'Leg extension':['Quads',[.5,.75,1,1.5,2]],
+ 'Deadlift':['Back',[1,1.5,2,2.5,3]],'Barbell row':['Back',[.5,.75,1,1.5,1.75]],'Lat pulldown':['Back',[.5,.75,1,1.25,1.5]],'Seated cable row':['Back',[.5,.75,1,1.25,1.6]],'Dumbbell row':['Back',[.25,.4,.6,.8,1]],
+ 'Romanian deadlift':['Hamstrings',[.75,1.1,1.5,2,2.5]],'Lying leg curl':['Hamstrings',[.3,.5,.75,1,1.3]],'Seated leg curl':['Hamstrings',[.35,.55,.8,1.1,1.4]],'Leg curl':['Hamstrings',[.3,.5,.75,1,1.3]],
+ 'Hip thrust':['Glutes',[.75,1.25,1.75,2.5,3.25]],
+ 'Overhead press':['Shoulders',[.35,.55,.75,1,1.3]],'Dumbbell shoulder press':['Shoulders',[.15,.25,.35,.5,.65]],'Shoulder press machine':['Shoulders',[.3,.5,.75,1,1.3]],'Lateral raise':['Shoulders',[.05,.1,.15,.22,.3]],
+ 'Barbell curl':['Biceps',[.2,.4,.6,.85,1.15]],'EZ-bar curl':['Biceps',[.2,.4,.6,.85,1.15]],'Dumbbell curl':['Biceps',[.1,.15,.25,.37,.5]],'Hammer curl':['Biceps',[.1,.17,.27,.4,.52]],'Preacher curl':['Biceps',[.2,.35,.5,.7,.9]],'Cable curl':['Biceps',[.2,.35,.55,.75,1]],
+ 'Triceps pushdown':['Triceps',[.25,.45,.65,.9,1.2]],'Rope pushdown':['Triceps',[.2,.35,.55,.75,1]],'Skull crusher':['Triceps',[.15,.3,.45,.65,.85]],'Close-grip bench press':['Triceps',[.45,.7,.95,1.3,1.7]],
+ 'Standing calf raise':['Calves',[.5,1,1.5,2.25,3]],'Seated calf raise':['Calves',[.3,.6,1,1.5,2]],'Leg press calf raise':['Calves',[1.25,2,3,4,5.25]],
+ 'Cable crunch':['Abs',[.3,.5,.75,1,1.4]],'Wrist curl':['Forearms',[.2,.35,.5,.7,.9]],"Farmer's carry":['Forearms',[.25,.5,.75,1,1.25]]
+};
+const MTIERS=[['Iron','#8f9aa6'],['Bronze','#d98c4e'],['Silver','#e6eaef'],['Gold','#f5c542'],['Platinum','#78e3d6'],['Diamond','#8db7ff'],['Titan','#ff5d5d']];
+const MCUT=[0,.9,1.6,2.3,3,3.7,4.4];
+const LVLN=['Beginner','Novice','Intermediate','Advanced','Elite'];
+function strengthF(m){const p=S.profile||{},up=!['Quads','Hamstrings','Glutes','Calves'].includes(m),fem=up?.58:.72,sx=p.sex==='female'?fem:p.sex==='male'?1:(1+fem)/2,a=ageOf(p.dob),af=a==null?1:a<18?.85:a<40?1:a<50?.95:a<60?.88:.8;return sx*af}
+function lvlFrom(r,th){if(r<=0)return 0;if(r<th[0])return r/th[0];for(let k=0;k<4;k++)if(r<th[k+1])return k+1+(r-th[k])/(th[k+1]-th[k]);return 5}
+function ratioFor(L,th){if(L<=1)return L*th[0];if(L>=5)return th[4];const k=Math.floor(L)-1;return th[k]+(L-k-1)*(th[k+1]-th[k])}
+const pctFrom=L=>{const P=[1,5,20,50,80,95];const k=Math.min(4,Math.floor(L));return Math.round(P[k]+(P[k+1]-P[k])*(Math.min(5,L)-k))};
+let MR=null,MRkey='';
+function muscleRanks(){
+ const bw=bwNow(),key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(bw?bw.w:0)+'|'+JSON.stringify(S.profile||{})+'|'+new Date().toDateString();
+ if(MR&&MRkey===key)return MR;
+ const since=Date.now()-180*864e5,from4=Date.now()-28*864e5,best={},recent={},sets4={},ever={};
+ for(const l of LOGS){const d=new Date(l.date);for(const e of l.ex){const m=muscle(e.n);if(isCardio(e.n))continue;ever[m]=1;const b=Math.max(0,...e.sets.map(e1));best[e.n]=Math.max(best[e.n]||0,b);if(d>=since)recent[e.n]=Math.max(recent[e.n]||0,b);if(d>=from4)sets4[m]=(sets4[m]||0)+work(e.sets).length}}
+ const out={};
+ for(const m of MUSCLES){
+  const wk=(sets4[m]||0)/4,T=Math.min(4,wk/4),F=strengthF(m);
+  let L=null,ex=null,e1v=0;
+  if(bw)for(const [n,[mm,std]] of Object.entries(STD)){if(mm!==m)continue;const v=recent[n]||(best[n]?best[n]*.9:0);if(!v)continue;const th=std.map(x=>x*F),l=lvlFrom(v/bw.w,th);if(L==null||l>L){L=l;ex=n;e1v=v}}
+  const Sc=L!=null?.75*L+.3125*T*1.25*.8:T*.45;
+  let t=-1;if(ever[m])for(let k=0;k<MCUT.length;k++)if(Sc>=MCUT[k])t=k;
+  let next=null;
+  if(t>=0&&t<6){const need=MCUT[t+1];
+   if(L!=null){const Ln=(need-.3125*T)/.75;if(Ln>L+.01){const th=STD[ex][1].map(x=>x*F);next={kind:'lift',ex,kg:Math.ceil(ratioFor(Math.min(5,Ln),th)*bw.w*2)/2}}else next={kind:'train'}}
+   else next={kind:bw?'lift-any':'bw'}}
+  out[m]={tier:t,score:Sc,L,T,wk,ex,e1:e1v,pct:L!=null?pctFrom(L):null,lvl:L==null?null:L<1?'Getting started':LVLN[Math.min(4,Math.floor(L)-1)],next};
+ }
+ MR=out;MRkey=key;return out;
+}
+
 /* ---------- game: XP, levels, ranks, goals, badges (all worked out from logged workouts) ---------- */
-const RANKS=[[1,'Rookie','#a3a3a3'],[5,'Iron','#b9c3cc'],[10,'Bronze','#d98c4e'],[15,'Silver','#e6eaef'],[20,'Gold','#f5c542'],[30,'Platinum','#78e3d6'],[40,'Diamond','#8db7ff'],[50,'Titan','#ff5d5d']];
+const RANKS=[[1,'Rookie','#a3a3a3'],[5,'Iron','#8f9aa6'],[10,'Bronze','#d98c4e'],[15,'Silver','#e6eaef'],[20,'Gold','#f5c542'],[25,'Platinum','#78e3d6'],[30,'Emerald','#3fd48a'],[35,'Diamond','#8db7ff'],[40,'Master','#b48cf2'],[45,'Grandmaster','#ff6b9a'],[50,'Titan','#ff5d5d'],[60,'Legend','#ffd27a']];
 const XP={workout:50,set:5,pr:40,goal:150};
 const xpFor=n=>250+75*(n-1);
 function levelOf(xp){let l=1,rest=xp;while(rest>=xpFor(l)){rest-=xpFor(l);l++}return{level:l,into:rest,need:xpFor(l)}}
-const rankOf=l=>{let r=RANKS[0];for(const x of RANKS)if(l>=x[0])r=x;const i=RANKS.indexOf(r);return{name:r[1],color:r[2],min:r[0],next:RANKS[i+1]}};
+const rankOf=l=>{let r=RANKS[0];for(const x of RANKS)if(l>=x[0])r=x;const i=RANKS.indexOf(r),nx=RANKS[i+1],div=nx?['III','II','I'][Math.min(2,Math.floor((l-r[0])/(nx[0]-r[0])*3))]:'';return{name:r[1],color:r[2],min:r[0],next:nx,idx:i,div,full:r[1]+(div?' '+div:'')}};
 const wkKey=d=>weekStart(new Date(d)).getTime();
 const BI={
  star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',
@@ -1103,64 +1166,121 @@ const BI={
 };
 Object.assign(IC,BI);
 const BADGES=[
- ['first','First rep','Finish your first workout','star'],
- ['w10','Regular','Finish 10 workouts','bars'],
- ['w25','Committed','Finish 25 workouts','bars'],
- ['w50','Dedicated','Finish 50 workouts','bars'],
- ['w100','Centurion','Finish 100 workouts','crown'],
- ['pr1','Record breaker','Set your first personal record','bolt'],
- ['pr10','On the rise','Set 10 personal records','bolt'],
- ['pr50','Unstoppable','Set 50 personal records','bolt'],
- ['s3','Hat trick','Hit your weekly goal 3 weeks in a row','flame'],
- ['s8','Two months strong','Hit your weekly goal 8 weeks in a row','flame'],
- ['s26','Half-year hero','Hit your weekly goal 26 weeks in a row','flame'],
- ['t10','10 tonne club','Lift 10,000 in total weight','weight'],
- ['t100','100 tonne club','Lift 100,000 in total weight','weight'],
- ['heavy','Heavy hitter','Lift 100 kg (225 lb) in a single set','weight'],
- ['full','Full body','Train all 11 muscle groups in one week','body'],
- ['big','Big session','Log 25 sets in one workout','stack'],
- ['long','Marathon','Train for 90 minutes in one session','clock'],
- ['early','Early bird','Start a workout before 7am','sun'],
- ['owl','Night owl','Start a workout after 9pm','moon'],
- ['cardio1','Heart rate up','Log your first cardio session','heart'],
- ['cmin600','Engine room','Do 10 hours of cardio in total','heart'],
- ['dist50','Distance club','Cover 50 km (or miles) of cardio in total','route']
+ ['first','First rep','Finish your first workout','star','Consistency'],
+ ['w10','Regular','Finish 10 workouts','bars','Consistency'],
+ ['w25','Committed','Finish 25 workouts','bars','Consistency'],
+ ['w50','Dedicated','Finish 50 workouts','bars','Consistency'],
+ ['w100','Centurion','Finish 100 workouts','crown','Consistency'],
+ ['w250','Iron will','Finish 250 workouts','crown','Consistency'],
+ ['w500','Living legend','Finish 500 workouts','crown','Consistency'],
+ ['s3','Hat trick','Hit your weekly goal 3 weeks in a row','flame','Consistency'],
+ ['s8','Two months strong','Hit your weekly goal 8 weeks in a row','flame','Consistency'],
+ ['s26','Half-year hero','Hit your weekly goal 26 weeks in a row','flame','Consistency'],
+ ['s52','Year of iron','Hit your weekly goal 52 weeks in a row','flame','Consistency'],
+ ['double','Double day','Finish two workouts on the same day','repeat','Consistency'],
+ ['weekend','Weekend warrior','Train on a Saturday and Sunday in the same week','cal','Consistency'],
+ ['comeback','Comeback','Train again after 3 weeks or more off','repeat','Consistency'],
+ ['pr1','Record breaker','Set your first personal record','bolt','Strength'],
+ ['pr10','On the rise','Set 10 personal records','bolt','Strength'],
+ ['pr50','Unstoppable','Set 50 personal records','bolt','Strength'],
+ ['pr100','Record machine','Set 100 personal records','bolt','Strength'],
+ ['heavy','Heavy hitter','Lift 100 kg (225 lb) in a single set','weight','Strength'],
+ ['bench60','One plate bench','Bench press 60 kg (135 lb)','weight','Strength'],
+ ['bench100','Two plate bench','Bench press 100 kg (225 lb)','weight','Strength'],
+ ['bench140','Three plate bench','Bench press 140 kg (315 lb)','weight','Strength'],
+ ['squat100','Two plate squat','Squat 100 kg (225 lb)','weight','Strength'],
+ ['squat140','Three plate squat','Squat 140 kg (315 lb)','weight','Strength'],
+ ['squat180','Four plate squat','Squat 180 kg (405 lb)','weight','Strength'],
+ ['dl140','Three plate deadlift','Deadlift 140 kg (315 lb)','weight','Strength'],
+ ['dl180','Four plate deadlift','Deadlift 180 kg (405 lb)','weight','Strength'],
+ ['dl220','Five plate deadlift','Deadlift 220 kg (495 lb)','weight','Strength'],
+ ['ohp60','Plate overhead','Overhead press 60 kg (135 lb)','weight','Strength'],
+ ['bwbench','Bodyweight bench','Bench press your own body weight','body','Strength'],
+ ['bwdl','Double bodyweight deadlift','Deadlift twice your body weight','body','Strength'],
+ ['t10','10 tonne club','Lift 10,000 in total weight','stack','Volume'],
+ ['t100','100 tonne club','Lift 100,000 in total weight','stack','Volume'],
+ ['t1000','1,000 tonne club','Lift 1,000,000 in total weight','stack','Volume'],
+ ['sets1000','Thousand sets','Log 1,000 working sets','bars','Volume'],
+ ['sets5000','Five thousand sets','Log 5,000 working sets','bars','Volume'],
+ ['big','Big session','Log 25 sets in one workout','stack','Volume'],
+ ['long','Marathon','Train for 90 minutes in one session','clock','Volume'],
+ ['hours100','Hundred hours','Train for 100 hours in total','clock','Volume'],
+ ['cardio1','Heart rate up','Log your first cardio session','heart','Cardio'],
+ ['cmin600','Engine room','Do 10 hours of cardio in total','heart','Cardio'],
+ ['cmin3000','Iron lungs','Do 50 hours of cardio in total','heart','Cardio'],
+ ['dist50','Distance club','Cover 50 km (or miles) of cardio in total','route','Cardio'],
+ ['dist100','Century','Cover 100 km (or miles) of cardio in total','route','Cardio'],
+ ['full','Full body','Train all 11 muscle groups in one week','body','Variety'],
+ ['var25','Explorer','Try 25 different exercises','search','Variety'],
+ ['var50','Collector','Try 50 different exercises','search','Variety'],
+ ['ss1','Linked up','Finish your first superset','link','Variety'],
+ ['circuit','Circuit breaker','Finish a circuit of 3 or more exercises','link','Variety'],
+ ['wu10','Warmed up','Do warm-up sets in 10 workouts','flame','Variety'],
+ ['custom1','Your own machine','Log an exercise you added yourself','plus','Variety'],
+ ['dawn','Dawn patrol','Start a workout before 5am','sun','Variety'],
+ ['early','Early bird','Start a workout before 7am','sun','Variety'],
+ ['owl','Night owl','Start a workout after 9pm','moon','Variety'],
+ ['bw10','Tracking it','Log your body weight 10 times','weight','Body'],
+ ['goalw','Goal weight','Reach the goal weight in your profile','route','Body'],
+ ['mgold','Golden muscle','Get any muscle to Gold rank','crown','Body'],
+ ['mall','Balanced build','Get every muscle group to Silver rank or higher','body','Body'],
+ ['mtitan','Titan muscle','Get any muscle to Titan rank','crown','Body']
 ];
+const BCATS=['Consistency','Strength','Volume','Cardio','Variety','Body'];
 let G=null,Gkey='';
 function game(){
- const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime();
+ const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
  if(G&&Gkey===key)return G;
  const goal=S.goal||3,best={},per={},weeks={},goalLog={},badges={},musW={};
- let xp=0,prs=0,sets=0,volT=0,timeT=0,n=0,cMin=0,cDist=0;
+ let xp=0,prs=0,sets=0,volT=0,timeT=0,n=0,cMin=0,cDist=0,wuN=0,prevD=0;const tried=new Set(),days={},lb=S.unit==='lb',bwv=(bwNow()||{}).w||0;
+ const PL={bench:[['Bench press'],[[60,135,'bench60'],[100,225,'bench100'],[140,315,'bench140']]],squat:[['Squat','Pause squat','Box squat','Safety bar squat'],[[100,225,'squat100'],[140,315,'squat140'],[180,405,'squat180']]],dl:[['Deadlift','Sumo deadlift','Trap bar deadlift'],[[140,315,'dl140'],[180,405,'dl180'],[220,495,'dl220']]],ohp:[['Overhead press','Push press'],[[60,135,'ohp60']]]};
  const unlock=(id,l)=>{if(!badges[id])badges[id]={at:l.date,log:l.id}};
  for(const l of LOGS){
   n++;let lp=0,ls=0,lx=0;
   for(const e of l.ex){const c=isCardio(e.n),b=Math.max(0,...e.sets.map(s=>sc(e.n,s)));if(best[e.n]&&b>best[e.n]+.01)lp++;if(!best[e.n]||b>best[e.n])best[e.n]=b;ls+=work(e.sets).length;
-   if(c){unlock('cardio1',l);for(const s of e.sets){cMin+=num(s.t);cDist+=num(s.d);lx+=Math.max(1,Math.round(num(s.t)/5))}if(cDist>=50)unlock('dist50',l);if(cMin>=600)unlock('cmin600',l)}else lx+=work(e.sets).length;
-   for(const s of e.sets){volT+=num(s.kg)*num(s.r);if(num(s.r)>=1&&num(s.kg)>=(S.unit==='lb'?225:100))unlock('heavy',l)}}
+   if(c){unlock('cardio1',l);for(const s of e.sets){cMin+=num(s.t);cDist+=num(s.d);lx+=Math.max(1,Math.round(num(s.t)/5))}if(cDist>=50)unlock('dist50',l);if(cDist>=100)unlock('dist100',l);if(cMin>=600)unlock('cmin600',l);if(cMin>=3000)unlock('cmin3000',l)}else lx+=work(e.sets).length;
+   for(const s of e.sets){if(s.w)continue;volT+=num(s.kg)*num(s.r);const kg=num(s.kg);if(num(s.r)<1)continue;if(kg>=(lb?225:100))unlock('heavy',l);
+    for(const [ns,ms] of Object.values(PL))if(ns.includes(e.n))for(const [k1,l1,id] of ms)if(kg>=(lb?l1:k1))unlock(id,l);
+    if(bwv&&e.n==='Bench press'&&kg>=bwv)unlock('bwbench',l);if(bwv&&['Deadlift','Sumo deadlift','Trap bar deadlift'].includes(e.n)&&kg>=bwv*2)unlock('bwdl',l)}
+   tried.add(e.n);if(S.custom[e.n])unlock('custom1',l)}
+  if(tried.size>=25)unlock('var25',l);if(tried.size>=50)unlock('var50',l);
+  if(l.ex.some(e=>e.sets.some(s=>s.w))&&++wuN>=10)unlock('wu10',l);
+  {const gs={};l.ex.forEach(e=>{if(e.g)gs[e.g]=(gs[e.g]||0)+1});const sz=Object.values(gs);if(sz.length)unlock('ss1',l);if(sz.some(x=>x>=3))unlock('circuit',l)}
+  {const t=new Date(l.date),dk=dkey(t);days[dk]=(days[dk]||0)+1;if(days[dk]>=2)unlock('double',l);
+   if(t.getDay()===0){const sat=new Date(t);sat.setDate(sat.getDate()-1);if(days[dkey(sat)])unlock('weekend',l)}
+   if(prevD&&t-prevD>=21*864e5)unlock('comeback',l);prevD=+t}
   const wk=wkKey(l.date);weeks[wk]=(weeks[wk]||0)+1;
   let gx=XP.workout+XP.set*lx+XP.pr*lp,hitGoal=false;
   if(weeks[wk]===goal){gx+=XP.goal;hitGoal=true;goalLog[wk]=l.id}
   xp+=gx;prs+=lp;sets+=ls;timeT+=l.dur||0;per[l.id]={xp:gx,prs:lp,goal:hitGoal,lx};
   const mw=musW[wk]||(musW[wk]=new Set());l.ex.forEach(e=>mw.add(muscle(e.n)));if(MUSCLES.every(m=>mw.has(m)))unlock('full',l);
-  const st=new Date(new Date(l.date).getTime()-(l.dur||0)).getHours();if(st<7)unlock('early',l);if(st>=21)unlock('owl',l);
-  if((l.dur||0)>=90*60000)unlock('long',l);if(ls>=25)unlock('big',l);
-  for(const [id,v] of [['first',1],['w10',10],['w25',25],['w50',50],['w100',100]])if(n>=v)unlock(id,l);
-  for(const [id,v] of [['pr1',1],['pr10',10],['pr50',50]])if(prs>=v)unlock(id,l);
-  if(volT>=10000)unlock('t10',l);if(volT>=100000)unlock('t100',l);
+  const st=new Date(new Date(l.date).getTime()-(l.dur||0)).getHours();if(st<5)unlock('dawn',l);if(st<7)unlock('early',l);if(st>=21)unlock('owl',l);
+  if((l.dur||0)>=90*60000)unlock('long',l);if(ls>=25)unlock('big',l);if(timeT>=100*36e5)unlock('hours100',l);if(sets>=1000)unlock('sets1000',l);if(sets>=5000)unlock('sets5000',l);
+  for(const [id,v] of [['first',1],['w10',10],['w25',25],['w50',50],['w100',100],['w250',250],['w500',500]])if(n>=v)unlock(id,l);
+  for(const [id,v] of [['pr1',1],['pr10',10],['pr50',50],['pr100',100]])if(prs>=v)unlock(id,l);
+  if(volT>=10000)unlock('t10',l);if(volT>=100000)unlock('t100',l);if(volT>=1e6)unlock('t1000',l);
  }
  /* goal streaks */
  let run=0,bestRun=0;
- if(LOGS.length){const cur=weekStart().getTime();for(let w=weekStart(new Date(LOGS[0].date));w.getTime()<=cur;w.setDate(w.getDate()+7)){const k=w.getTime();if((weeks[k]||0)>=goal){run++;bestRun=Math.max(bestRun,run);const l=LOGS.find(x=>x.id===goalLog[k]);if(l)for(const [id,v] of [['s3',3],['s8',8],['s26',26]])if(run>=v)unlock(id,l)}else if(k!==cur)run=0}}
+ if(LOGS.length){const cur=weekStart().getTime();for(let w=weekStart(new Date(LOGS[0].date));w.getTime()<=cur;w.setDate(w.getDate()+7)){const k=w.getTime();if((weeks[k]||0)>=goal){run++;bestRun=Math.max(bestRun,run);const l=LOGS.find(x=>x.id===goalLog[k]);if(l)for(const [id,v] of [['s3',3],['s8',8],['s26',26],['s52',52]])if(run>=v)unlock(id,l)}else if(k!==cur)run=0}}
+ /* body and muscle badges */
+ {const bws=S.bw||[],at=d=>({at:d,log:''});if(bws.length>=10&&!badges.bw10)badges.bw10=at(bws[9].d);const gw=S.profile&&S.profile.gw;if(gw&&bws.length){const up=gw>bws[0].w,hit=bws.find(x=>up?x.w>=gw:x.w<=gw);if(hit&&!badges.goalw)badges.goalw=at(hit.d)}
+  const mr=muscleRanks(),ts=MUSCLES.map(m=>mr[m].tier),today=dstr(new Date());if(ts.some(t=>t>=3))badges.mgold=at(today);if(ts.every(t=>t>=2))badges.mall=at(today);if(ts.some(t=>t>=6))badges.mtitan=at(today)}
  let streak=0;{const w=weekStart();if((weeks[w.getTime()]||0)<goal)w.setDate(w.getDate()-7);while((weeks[w.getTime()]||0)>=goal){streak++;w.setDate(w.getDate()-7)}}
  G={xp,prs,sets,volT,timeT,n,cMin,cDist,per,weeks,badges,streak,bestRun,weekCount:weeks[weekStart().getTime()]||0,goal};Gkey=key;return G;
 }
 let embN=0;
 function emblem(level,size=64,dim=false){
- const r=rankOf(level),id='eg'+(++embN);
- return`<svg class="emb${dim?' dim':''}" viewBox="0 0 100 112" width="${size}" height="${Math.round(size*1.12)}" role="img" aria-label="Level ${level}, ${r.name} rank"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
- <path d="M50 3L95 22V70L50 109L5 70V22Z" fill="${r.color}"/><path d="M50 3L95 22V70L50 109L5 70V22Z" fill="url(#${id})"/><path d="M50 14L85 29V66L50 97L15 66V29Z" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/>
- <text x="50" y="${level>99?66:70}" text-anchor="middle" font-family="Figtree,system-ui,sans-serif" font-weight="700" font-size="${level>99?32:level>9?40:46}" fill="#000">${level}</text></svg>`;
+ const r=rankOf(level),id='eg'+(++embN),c=r.color,k=r.idx,ch=r.div?{III:1,II:2,I:3}[r.div]:0;
+ let deco='';
+ if(k>=9)deco+=`<path d="M7 34C-6 30-16 18-20 2c8 9 17 13 27 14zM7 46C-8 44-17 36-22 24c9 7 18 9 29 9z" fill="${c}" opacity=".9"/><path d="M93 34c13-4 23-16 27-32-8 9-17 13-27 14zM93 46c15-2 24-10 29-22-9 7-18 9-29 9z" fill="${c}" opacity=".9"/>`;
+ if(k>=6)deco+=`<path d="M28 16L33 -4 42 9 50 -8 58 9 67 -4 72 16z" fill="${c}"/><circle cx="50" cy="-4" r="3" fill="#fff" opacity=".8"/>`;
+ if(k>=3)deco+=`<path d="M6 32L-9 46 6 60zM94 32l15 14-15 14z" fill="${c}"/>`;
+ const chev=Array.from({length:ch},(_,q)=>`<path d="M38 ${80+q*7}L50 ${86+q*7}L62 ${80+q*7}" fill="none" stroke="#000" stroke-opacity=".55" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`).join('');
+ const fs=level>99?28:level>9?(ch?34:40):(ch?38:46),ty=ch?(level>9?60:62):(level>99?66:70);
+ return`<svg class="emb${dim?' dim':''}${k===11?' legend':''}" viewBox="-24 -10 148 124" width="${size}" height="${Math.round(size*124/148)}" role="img" aria-label="Level ${level}, ${r.full} rank"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+ ${deco}<path d="M50 3L95 22V70L50 109L5 70V22Z" fill="${c}"/><path d="M50 3L95 22V70L50 109L5 70V22Z" fill="url(#${id})"/><path d="M50 14L85 29V66L50 97L15 66V29Z" fill="none" stroke="#000" stroke-opacity=".28" stroke-width="3"/>
+ <text x="50" y="${ty}" text-anchor="middle" font-family="Figtree,system-ui,sans-serif" font-weight="800" font-size="${fs}" fill="#000">${level}</text>${chev}</svg>`;
 }
 function ring(done,goal,size=92){
  const c=size/2,r=c-7,seg=360/goal,gap=goal>1?8:0;let s='';
@@ -1229,7 +1349,7 @@ function vDash(){
   ${triRing(wl.length,[[sets,tSets,'var(--acc)','Sets'],[exs,tEx,'var(--orange)','Exercises'],[mus,MUSCLES.length,'var(--cyan)','Muscle groups']])}
   <div class="seg">${[[0,'This week'],[1,'Last week']].map(([v,t])=>`<button class="${(ui.dweek||0)===v?'on':''}" data-a="dweek" data-v="${v}">${t}</button>`).join('')}</div>`)}
  ${installCard('home')}
- <button class="card player" data-a="tab" data-t="levels" style="--rk:${rk.color}">${emblem(lv.level,60)}<div class="t"><div class="pl1"><b>Level ${lv.level}</b><span>${rk.name}</span></div><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${g.streak?g.streak+' week streak':fmt(g.xp)+' XP total'}</span></div></div></button>
+ <button class="card player" data-a="tab" data-t="levels" style="--rk:${rk.color}">${emblem(lv.level,60)}<div class="t"><div class="pl1"><b>Level ${lv.level}</b><span>${rk.full}</span></div><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${g.streak?g.streak+' week streak':fmt(g.xp)+' XP total'}</span></div></div></button>
  <h2>Insights &amp; Analytics</h2>
  ${LOGS.length?`<div class="ins">
   ${card('Workouts','Last 7 workouts',sparkBars(last.map(setCount),'var(--orange)'),setCount(LOGS[LOGS.length-1]),' sets','data-a="tab" data-t="history"')}
@@ -1241,15 +1361,25 @@ function vDash(){
 }
 
 /* ---------- levels ---------- */
+function muscleCard(){
+ const mr=muscleRanks(),bw=bwNow(),fill=m=>{const t=mr[m].tier;return t<0?'#3b3b3b':MTIERS[t][1]};
+ const rows=MUSCLES.map(m=>[m,mr[m]]).sort((a,b)=>b[1].score-a[1].score);
+ return`<section class="card bodycard">${bodyPair({},{fill})}
+ <div class="lvl">${MTIERS.map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')}</div>
+ ${bw?'':`<p class="muted sm" style="text-align:center;margin-top:12px">Add your body weight in More to rank your strength. Until then, ranks only use how much you train and stop at Silver.</p>`}</section>
+ <div class="list" style="margin-top:12px">${rows.map(([m,r])=>{const t=r.tier,nx=t>=0&&t<6?(r.score-MCUT[t])/(MCUT[t+1]-MCUT[t]):t===6?1:0;return`<button class="lrow mrow" data-a="muscle" data-m="${m}"><span class="mgem" style="--c:${t<0?'#3b3b3b':MTIERS[t][1]}"></span><div class="t"><b>${m}</b><span>${t<0?'Not trained yet':MTIERS[t][0]+(r.pct!=null?`, stronger than about ${r.pct}%`:'')}</span><i class="mbar2"><u style="width:${Math.round(nx*100)}%;background:${t<0?'#555':MTIERS[t][1]}"></u></i></div>${ic('chev')}</button>`}).join('')}</div>`;
+}
 function vLevels(){
  const g=game(),lv=levelOf(g.xp),rk=rankOf(lv.level),got=BADGES.filter(b=>g.badges[b[0]]).length,hrs=Math.round(g.timeT/36e5);
  return`${header('Levels',cloud?'':acct.admin?'Admin':esc(acct.name||''),`<button class="iconbtn" data-a="tab" data-t="more" aria-label="More">${ic('dots')}</button>`)}
- <section class="card profile" style="--rk:${rk.color}">${emblem(lv.level,104)}<div class="t"><span class="rkname">${rk.name} rank</span><b>Level ${lv.level}</b><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${fmt(lv.need-lv.into)} to go</span></div>${rk.next?`<p class="muted sm">Reach level ${rk.next[0]} for <strong style="color:${rk.next[2]}">${rk.next[1]}</strong> rank.</p>`:'<p class="muted sm">Top rank reached.</p>'}</div></section>
- <div class="ladder">${RANKS.map(r=>`<div class="${lv.level>=r[0]?'got':''} ${rk.name===r[1]?'cur':''}"><span class="gem" style="--c:${r[2]}"></span><b>${r[1]}</b><em>Level ${r[0]}</em></div>`).join('')}</div>
+ <section class="card profile" style="--rk:${rk.color}">${emblem(lv.level,104)}<div class="t"><span class="rkname">${rk.full}</span><b>Level ${lv.level}</b><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${fmt(lv.need-lv.into)} to go</span></div>${rk.next?`<p class="muted sm">Reach level ${rk.next[0]} for <strong style="color:${rk.next[2]}">${rk.next[1]}</strong> rank.</p>`:'<p class="muted sm">Top rank reached.</p>'}</div></section>
+ <h2>Ranks</h2><div class="ladder">${RANKS.map(r=>`<div class="${lv.level>=r[0]?'got':''} ${rk.name===r[1]?'cur':''}">${emblem(r[0],52,lv.level<r[0])}<b>${r[1]}</b><em>Level ${r[0]}</em></div>`).join('')}</div>
+ <p class="muted sm" style="margin-top:10px">Each rank has three divisions, III, II then I, before you move up. Higher ranks earn side blades, a crown and then wings.</p>
+ <h2>Muscle Ranks</h2>${muscleCard()}
  <h2>How to Earn XP</h2><div class="card earn"><div><b>+${XP.workout}</b><span>each workout</span></div><div><b>+${XP.set}</b><span>each set</span></div><div><b>+${XP.pr}</b><span>each record</span></div><div><b>+${XP.goal}</b><span>weekly goal</span></div></div>
  <h2>Lifetime</h2><div class="lstat">${[[g.n,'Workouts'],[fmt(g.sets),'Sets'],[fmtVol(g.volT),S.unit+' lifted'],[g.prs,'Records'],[hrs,'Hours trained'],[fmt(Math.round(g.cMin)),'Cardio minutes'],[g.bestRun,'Best streak']].map(([v,t])=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
- <h2>Badges <small>${got} of ${BADGES.length}</small></h2>
- <div class="badges">${BADGES.map(([id,n,d,i])=>{const u=g.badges[id];return`<div class="badge ${u?'on':''}" title="${esc(d)}"><span class="hex">${ic(u?i:'lock','')}</span><b>${n}</b><em>${u?new Date(u.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):esc(d)}</em></div>`}).join('')}</div>`;
+ <h2>Achievements <small>${got} of ${BADGES.length}</small></h2>
+ ${BCATS.map(cat=>{const list=BADGES.filter(b=>b[4]===cat),n=list.filter(b=>g.badges[b[0]]).length;return`<h3 class="bcat">${cat}<span>${n} of ${list.length}</span></h3><div class="badges">${list.map(([id,nm,d,i])=>{const u=g.badges[id];return`<div class="badge ${u?'on':''}" title="${esc(d)}"><span class="hex">${ic(u?i:'lock','')}</span><b>${nm}</b><em>${u?new Date(u.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):esc(d)}</em></div>`}).join('')}</div>`}).join('')}`;
 }
 
 /* ---------- more ---------- */
@@ -1326,9 +1456,11 @@ function vStats(){
  /* exercises done */
  const exs=new Map();for(const l of LOGS)for(const e of l.ex){const r=exs.get(e.n)||{n:e.n,c:0,best:0,last:''};r.c++;r.last=l.date;r.best=Math.max(r.best,...e.sets.map(e1));exs.set(e.n,r)}
  const exList=[...exs.values()].sort((a,b)=>b.last.localeCompare(a.last));
+ const mm=ui.mmode||'rank';
  return`<h2>Muscle Map</h2>
- <div class="seg" role="tablist">${[[7,'7 days'],[30,'30 days'],[90,'3 months']].map(([v,t])=>`<button class="${range===v?'on':''}" data-a="range" data-v="${v}" role="tab" aria-selected="${range===v}">${t}</button>`).join('')}</div>
- <section class="card bodycard">${bodyPair(c)}<div class="bodystat"><b>${trainedMuscles}</b><span>of ${MUSCLES.length} muscle groups trained in the last ${range===90?'3 months':range+' days'}</span></div>${legend()}</section>
+ <div class="seg">${[['rank','Ranks'],['sets','Sets trained']].map(([v,t])=>`<button class="${mm===v?'on':''}" data-a="mmode" data-v="${v}">${t}</button>`).join('')}</div>
+ ${mm==='rank'?muscleCard():`<div class="seg sm" role="tablist">${[[7,'7 days'],[30,'30 days'],[90,'3 months']].map(([v,t])=>`<button class="${range===v?'on':''}" data-a="range" data-v="${v}" role="tab" aria-selected="${range===v}">${t}</button>`).join('')}</div>
+ <section class="card bodycard">${bodyPair(c)}<div class="bodystat"><b>${trainedMuscles}</b><span>of ${MUSCLES.length} muscle groups trained in the last ${range===90?'3 months':range+' days'}</span></div>${legend()}</section>`}
  <h2>Sets per Muscle</h2><div class="card">${rows.map(([m,v])=>`<div class="mbar ${v?'':'zero'}"><span>${m}</span><i><u style="width:${v/mx*100}%;background:${v?shade(Math.max(v,12*(v/mx))):''}"></u></i><b>${v}</b></div>`).join('')}</div>
  <h2>Weekly Summary</h2><section class="card">
   <div class="seg sm">${[['n','Workouts'],['v','Volume'],['m','Duration']].map(([k,t])=>`<button class="${wm===k?'on':''}" data-a="wmetric" data-v="${k}">${t}</button>`).join('')}</div>
@@ -1428,7 +1560,7 @@ function sheetHTML(){
   const parts=[['Workout finished',XP.workout],[`${s.sets} set${s.sets===1?'':'s'}${l.ex.some(e=>isCardio(e.n))?' and cardio':''}`,XP.set*(s.per.lx||s.sets)],...(s.per.prs?[[`${s.per.prs} new record${s.per.prs===1?'':'s'}`,XP.pr*s.per.prs]]:[]),...(s.per.goal?[['Weekly goal hit',XP.goal]]:[])];
   return`<div class="burst" aria-hidden="true">${Array.from({length:18},(_,k)=>`<i style="--x:${(k*37%100)}%;--d:${(k%6)*.07}s;--c:${k%3?'#fff':r1.color};--r:${k*47%360}deg"></i>`).join('')}</div>
   <div class="sumtop" style="--rk:${r1.color}">${emblem(v1.level,70)}<div><span class="muted">Workout complete</span><h3 class="xpbig">+${s.per.xp} XP</h3></div></div>
-  ${up?`<div class="lvup" style="--rk:${r1.color}">${ic('star')}<div><b>Level up! You are now level ${v1.level}.</b>${r1.name!==r0.name?`<span>New rank unlocked: ${r1.name}</span>`:''}</div></div>`:''}
+  ${up?`<div class="lvup" style="--rk:${r1.color}">${ic('star')}<div><b>Level up! You are now level ${v1.level}.</b>${r1.full!==r0.full?`<span>New rank: ${r1.full}</span>`:''}</div></div>`:''}
   <div class="xpbar big" style="--rk:${r1.color}"><i style="width:${up?0:v0.into/v0.need*100}%" data-to="${v1.into/v1.need*100}"></i></div><div class="xpt"><span>Level ${v1.level}</span><span>${fmt(v1.into)} / ${fmt(v1.need)} XP</span></div>
   <div class="xpl">${parts.map(([t,v])=>`<div><span>${t}</span><b>+${v}</b></div>`).join('')}</div>
   <div class="sum"><div class="stat"><b>${dur(l.dur).replace(' min','m').replace(' h ','h ')}</b><span>Time</span></div><div class="stat"><b>${setCount(l)}</b><span>Sets</span></div><div class="stat"><b>${fmtVol(logVol(l))}</b><span>${S.unit} lifted</span></div></div>
@@ -1460,6 +1592,17 @@ function sheetHTML(){
   ${nx?row('down','Move down','',`data-a="exmv" data-i="${s.i}" data-d="1"`):''}
   ${row('trash','Remove exercise','',`data-a="rmex" data-i="${s.i}"`)}</div>
   <div class="sheet-f"><button class="btn ghost" data-a="close">Close</button></div>`}
+ if(s.type==='muscle'){const r=muscleRanks()[s.m],t=r.tier,col=t<0?'#555':MTIERS[t][1],bw=bwNow(),u=S.unit,c={};
+  const nx=r.next,nt=t>=0&&t<6?MTIERS[t+1][0]:'';
+  const how=!nx?(t===6?'Top rank. Keep it up.':'Log a set for this muscle to get ranked.'):nx.kind==='lift'?`Get your ${esc(nx.ex)} one-rep max to about ${fmt(nx.kg)} ${u}, while training it as often as now.`:nx.kind==='train'?`Train ${s.m.toLowerCase()} more often. You are doing about ${fmt(Math.round(r.wk*10)/10)} sets a week; aim for 10 to 16.`:nx.kind==='bw'?'Add your body weight in More so your strength can count.':`Log one of the key lifts for ${s.m.toLowerCase()} so your strength can be ranked.`;
+  const keys=Object.entries(STD).filter(([,v])=>v[0]===s.m).map(([n])=>n);
+  return`<div class="mhead"><span class="mgem big" style="--c:${col}"></span><div><span class="muted">${s.m}</span><h3>${t<0?'Unranked':MTIERS[t][0]}</h3></div></div>
+  <div class="mbd"><div class="stat"><b>${r.L!=null?r.lvl:'–'}</b><span>Strength for your size${r.pct!=null?`, stronger than about ${r.pct}% of lifters`:''}</span></div><div class="stat"><b>${fmt(Math.round(r.wk*10)/10)}</b><span>Sets a week, last 4 weeks</span></div></div>
+  ${r.ex?`<p class="muted sm" style="margin:10px 0 0">Based on your ${esc(r.ex)}: about ${fmt(Math.round(r.e1))} ${u} one-rep max${bw?`, ${(r.e1/bw.w).toFixed(2)} times your body weight`:''}.</p>`:''}
+  <label class="l">${nt?`To reach ${nt}`:'Next step'}</label><p>${how}</p>
+  ${keys.length?`<label class="l">Lifts that rank ${s.m.toLowerCase()}</label><div class="chips" style="flex-wrap:wrap">${keys.map(k=>`<span class="chip">${esc(k)}</span>`).join('')}</div>`:''}
+  <p class="muted sm" style="margin-top:14px">Your rank mixes how strong your best lift is for your body weight, sex and age (three quarters) with how many sets you do each week (one quarter). Strength levels are estimates based on common strength standards.</p>
+  <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`}
  if(s.type==='settings')return`<h3>Settings</h3>
   <label class="l">Rest timer</label><div class="chips" style="flex-wrap:wrap">${[60,90,120,150,180,240].map(v=>`<button class="chip ${S.rest===v?'on':''}" data-a="setrest" data-v="${v}">${v<60?v+'s':Math.floor(v/60)+(v%60?':'+String(v%60).padStart(2,'0'):'')+' min'}</button>`).join('')}</div>
   <label class="l">During workouts</label><div class="opts">${[['autoRest','Start rest timer after each set','Counts down as soon as you tick a set'],['notify','Rest alerts on lock screen','Shows time left and buzzes when rest is over'],['sound','Sound when rest is over','Plays a short chime in the app']].map(([k,t,d])=>{const on=k==='notify'?canNote():S[k]!==false;return`<button class="opt ${on?'on':''}" data-a="tog" data-k="${k}" aria-pressed="${on}"><div><b>${t}</b><span>${d}</span></div><span class="ck">${ic('check','')}</span></button>`}).join('')}</div>
@@ -1771,6 +1914,8 @@ document.addEventListener('click',ev=>{
  case'hideinstall':ls.set('gravix-noinstall','1');break;
  case'hidedone':$('#done').hidden=true;return;
  case'range':ui.range=+b.dataset.v;break;
+ case'mmode':ui.mmode=b.dataset.v;break;
+ case'muscle':return openSheet({type:'muscle',m:b.dataset.m});
  case'quick':return openSheet({type:'quick'});
  case'plansheet':return openSheet({type:'plan',id:b.dataset.id});
  case'togprog':ui.progClosed=!ui.progClosed;break;
