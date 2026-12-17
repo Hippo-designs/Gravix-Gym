@@ -347,6 +347,13 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .bodytog button{border:0;background:none;color:var(--dim);font:600 .8rem var(--body,inherit);padding:6px 14px;border-radius:999px;cursor:pointer}
 .bodytog button.on{background:var(--ink);color:var(--bg)}
 .mmap{width:220px;max-width:70%;margin:8px auto 0}.mmap .bodies{max-width:none;gap:8px}.heads{margin-top:14px}.heads .mbar span{min-width:150px}
+.dstreak{display:flex;align-items:center;gap:14px}
+.dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
+.dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
+.dstreak .t{flex:1;min-width:0}.dstreak .t b{display:block;font:800 1.2rem/1.15 var(--display)}.dstreak .t span{display:block;font-size:.88rem;color:var(--dim);margin-top:2px}
+.dstreak .bst{text-align:center;flex:none}.dstreak .bst b{display:block;font:800 1.3rem/1 var(--display)}.dstreak .bst span{font-size:.75rem;color:var(--dim)}
+.dstreak.off .fl{background:var(--s3)}.dstreak.off .fl svg{fill:var(--dim)}
+.dstreak.warn .t span{color:var(--orange)}
 .bodycard{padding:20px 16px}
 .bodycard .bodies{max-width:300px}
 .bodystat{display:flex;align-items:center;gap:12px;justify-content:center;margin-top:16px}
@@ -697,20 +704,21 @@ nav button.on{color:#fff}
 <script type="module">
 /* ---------- data ---------- */
 const GROUPS={
- Chest:["Bench press","Incline bench press","Decline bench press","Dumbbell bench press","Incline dumbbell press","Decline dumbbell press","Smith machine bench press","Incline smith machine press","Chest press machine","Incline chest press machine","Hammer Strength chest press","Floor press","Landmine press","Pec deck","Seated machine fly","Dumbbell fly","Incline dumbbell fly","Cable fly","Low-to-high cable fly","Cable crossover","Single-arm cable fly","Svend press","Push-up","Incline push-up","Deficit push-up","Dip","Weighted dip","Chest dip machine"],
- Back:["Pull-up","Neutral-grip pull-up","Weighted pull-up","Chin-up","Assisted pull-up machine","Lat pulldown","Wide-grip lat pulldown","Close-grip lat pulldown","Neutral-grip lat pulldown","Reverse-grip lat pulldown","Single-arm lat pulldown","Straight-arm pulldown","Cable pullover","Dumbbell pullover","Barbell row","Pendlay row","Yates row","Dumbbell row","Kroc row","Seal row","Meadows row","T-bar row","Seated cable row","Wide-grip seated row","Single-arm cable row","Chest-supported row machine","Hammer Strength row","Inverted row","Deadlift","Trap bar deadlift","Deficit deadlift","Rack pull","Back extension","Hyperextension"],
- Shoulders:["Overhead press","Behind-the-neck press","Push press","Dumbbell shoulder press","Seated dumbbell press","Smith machine shoulder press","Shoulder press machine","Landmine shoulder press","Arnold press","Lateral raise","Seated lateral raise","Leaning lateral raise","Cable lateral raise","Single-arm cable lateral raise","Lateral raise machine","Y-raise","Front raise","Plate front raise","Cable front raise","Reverse pec deck","Rear delt dumbbell fly","Cable rear delt fly","Face pull","Upright row","Cable upright row","Shrug","Barbell shrug","Dumbbell shrug"],
- Biceps:["Barbell curl","EZ-bar curl","Barbell 21s","Dumbbell curl","Incline dumbbell curl","Spider curl","Hammer curl","Cross-body hammer curl","Rope hammer curl","Preacher curl","EZ-bar preacher curl","Cable preacher curl","Preacher curl machine","Machine bicep curl","Cable curl","Single-arm cable curl","Bayesian cable curl","Concentration curl","Drag curl","Reverse curl","Zottman curl"],
- Triceps:["Triceps pushdown","Rope pushdown","V-bar pushdown","Straight-bar pushdown","Reverse-grip pushdown","Single-arm pushdown","Overhead cable extension","Overhead rope extension","Skull crusher","EZ-bar skull crusher","Dumbbell skull crusher","Close-grip bench press","Smith machine close-grip press","JM press","Dumbbell overhead extension","Single-arm overhead extension","Dumbbell kickback","Cable triceps kickback","Triceps dip machine","Bench dip","Diamond push-up"],
- Quads:["Squat","Pause squat","Box squat","Front squat","Safety bar squat","Goblet squat","Heels-elevated goblet squat","Hack squat machine","Barbell hack squat","Smith machine squat","Belt squat","V-squat machine","Pendulum squat","Leg press","Narrow-stance leg press","Single-leg leg press","Leg extension","Sissy squat","Bulgarian split squat","Smith machine split squat","Walking lunge","Reverse lunge","Dumbbell lunge","Step-up","Wall sit"],
- Hamstrings:["Romanian deadlift","Dumbbell Romanian deadlift","Single-leg Romanian deadlift","Stiff-leg deadlift","Lying leg curl","Single-leg lying leg curl","Seated leg curl","Seated single-leg curl","Standing leg curl","Stability ball leg curl","Glute-ham raise","Nordic curl","Good morning","Kettlebell swing","Cable pull-through"],
- Glutes:["Hip thrust","B-stance hip thrust","Single-leg hip thrust","Smith machine hip thrust","Hip thrust machine","Glute bridge","Kas glute bridge","Frog pump","Cable kickback","Glute kickback machine","Hip abduction machine","Cable hip abduction","Banded lateral walk","Curtsy lunge","Reverse hyperextension","Sumo deadlift"],
- Calves:["Standing calf raise","Seated calf raise","Leg press calf raise","Smith machine calf raise","Calf press machine","Single-leg calf raise","Donkey calf raise","Tibialis raise"],
- Abs:["Cable crunch","Crunch","Decline crunch","Reverse crunch","Bicycle crunch","Ab crunch machine","Hanging leg raise","Hanging knee raise","Captain's chair leg raise","Toes to bar","V-up","Hollow hold","Dead bug","Ab wheel rollout","Plank","Weighted plank","Side plank","Mountain climber","Russian twist","Landmine twist","Cable woodchopper","Pallof press"],
- Forearms:["Wrist curl","Reverse wrist curl","Behind-the-back wrist curl","Wrist roller","Plate pinch","Farmer's carry","Dead hang"]
+ Chest:["Bench press","Incline bench press","Decline bench press","Dumbbell bench press","Incline dumbbell press","Decline dumbbell press","Smith machine bench press","Incline smith machine press","Chest press machine","Incline chest press machine","Hammer Strength chest press","Floor press","Landmine press","Pec deck","Seated machine fly","Dumbbell fly","Incline dumbbell fly","Cable fly","Low-to-high cable fly","Cable crossover","Single-arm cable fly","Svend press","Push-up","Incline push-up","Deficit push-up","Dip","Weighted dip","Chest dip machine","15° low incline dumbbell press","30° incline bench press","45° incline bench press","30° incline dumbbell press","45° incline dumbbell press","30° incline smith machine press","45° incline smith machine press","30° incline dumbbell fly","45° incline cable fly","Close-grip dumbbell press","Neutral-grip dumbbell press","Single-arm dumbbell bench press","Guillotine press","Pause bench press","Spoto press","Larsen press","Board press","Banded bench press","Decline machine press","Decline cable fly","Ring push-up","Weighted push-up","Archer push-up","Ring dip","Plyo push-up","Clap push-up","Depth push-up","Medicine ball chest pass","Explosive incline push-up"],
+ Back:["Pull-up","Neutral-grip pull-up","Weighted pull-up","Chin-up","Assisted pull-up machine","Lat pulldown","Wide-grip lat pulldown","Close-grip lat pulldown","Neutral-grip lat pulldown","Reverse-grip lat pulldown","Single-arm lat pulldown","Straight-arm pulldown","Cable pullover","Dumbbell pullover","Barbell row","Pendlay row","Yates row","Dumbbell row","Kroc row","Seal row","Meadows row","T-bar row","Seated cable row","Wide-grip seated row","Single-arm cable row","Chest-supported row machine","Hammer Strength row","Inverted row","Deadlift","Trap bar deadlift","Deficit deadlift","Rack pull","Back extension","Hyperextension","45° chest-supported dumbbell row","30° incline dumbbell row","Chest-supported T-bar row","Helms row","Gorilla row","Renegade row","Underhand barbell row","Wide-grip barbell row","High row machine","Low row machine","Iso-lateral pulldown machine","Kneeling single-arm pulldown","Rope straight-arm pulldown","Wide-grip pull-up","Commando pull-up","Muscle-up","Snatch-grip deadlift","Block pull","Jefferson curl","Rack chin","45° back extension","90° back extension","Reverse snow angel","Medicine ball slam","Explosive pull-up","Medicine ball overhead backward throw"],
+ Shoulders:["Overhead press","Behind-the-neck press","Push press","Dumbbell shoulder press","Seated dumbbell press","Smith machine shoulder press","Shoulder press machine","Landmine shoulder press","Arnold press","Lateral raise","Seated lateral raise","Leaning lateral raise","Cable lateral raise","Single-arm cable lateral raise","Lateral raise machine","Y-raise","Front raise","Plate front raise","Cable front raise","Reverse pec deck","Rear delt dumbbell fly","Cable rear delt fly","Face pull","Upright row","Cable upright row","Shrug","Barbell shrug","Dumbbell shrug","30° incline Y-raise","45° incline rear delt raise","Chest-supported lateral raise","Incline side-lying lateral raise","Cable Y-raise","Behind-the-back cable lateral raise","Lu raise","Dumbbell upright row","Seated barbell press","Z press","Single-arm landmine press","Half-kneeling landmine press","Bradford press","Cuban press","Viking press machine","Rear delt machine row","Prone T-raise","Kettlebell overhead press","Bottoms-up kettlebell press","Snatch-grip high pull","Medicine ball overhead throw","Push press jump","Medicine ball wall ball"],
+ Biceps:["Barbell curl","EZ-bar curl","Barbell 21s","Dumbbell curl","Incline dumbbell curl","Spider curl","Hammer curl","Cross-body hammer curl","Rope hammer curl","Preacher curl","EZ-bar preacher curl","Cable preacher curl","Preacher curl machine","Machine bicep curl","Cable curl","Single-arm cable curl","Bayesian cable curl","Concentration curl","Drag curl","Reverse curl","Zottman curl","45° incline dumbbell curl","60° incline dumbbell curl","Incline hammer curl","Preacher hammer curl","Single-arm preacher curl","Reverse-grip EZ-bar curl","Wide-grip barbell curl","Close-grip barbell curl","Behind-the-body cable curl","High cable curl","Lying cable curl","Waiter curl","Kettlebell curl","Resistance band curl","Chin-up hold curl"],
+ Triceps:["Triceps pushdown","Rope pushdown","V-bar pushdown","Straight-bar pushdown","Reverse-grip pushdown","Single-arm pushdown","Overhead cable extension","Overhead rope extension","Skull crusher","EZ-bar skull crusher","Dumbbell skull crusher","Close-grip bench press","Smith machine close-grip press","JM press","Dumbbell overhead extension","Single-arm overhead extension","Dumbbell kickback","Cable triceps kickback","Triceps dip machine","Bench dip","Diamond push-up","30° incline skull crusher","Decline skull crusher","Incline overhead cable extension","Cable cross triceps extension","Single-arm cable pushdown","Tate press","Floor skull crusher","Seated EZ-bar overhead extension","Overhead triceps machine","Triceps extension machine","Bodyweight triceps extension","Close-grip push-up","Plyo triceps push-up"],
+ Quads:["Squat","Pause squat","Box squat","Front squat","Safety bar squat","Goblet squat","Heels-elevated goblet squat","Hack squat machine","Barbell hack squat","Smith machine squat","Belt squat","V-squat machine","Pendulum squat","Leg press","Narrow-stance leg press","Single-leg leg press","Leg extension","Sissy squat","Bulgarian split squat","Smith machine split squat","Walking lunge","Reverse lunge","Dumbbell lunge","Step-up","Wall sit","45° leg press","Horizontal leg press","45° hack squat","Reverse hack squat","High-bar squat","Low-bar squat","Zercher squat","Anderson squat","Pin squat","Tempo squat","Cyclist squat","Heels-elevated front squat","Landmine squat","Smith machine front squat","Single-leg leg extension","Pistol squat","Shrimp squat","Front-foot-elevated split squat","Lateral lunge","Forward lunge","Deficit reverse lunge","Spanish squat","Box jump","Squat jump","Weighted jump squat","Tuck jump","Broad jump","Depth jump","Split squat jump","Jumping lunge","Single-leg box jump","Seated box jump","Trap bar jump","Bounding"],
+ Hamstrings:["Romanian deadlift","Dumbbell Romanian deadlift","Single-leg Romanian deadlift","Stiff-leg deadlift","Lying leg curl","Single-leg lying leg curl","Seated leg curl","Seated single-leg curl","Standing leg curl","Stability ball leg curl","Glute-ham raise","Nordic curl","Good morning","Kettlebell swing","Cable pull-through","45° hip extension","Single-leg 45° hip extension","Deficit Romanian deadlift","Snatch-grip Romanian deadlift","Smith machine Romanian deadlift","Cable Romanian deadlift","Kneeling leg curl","Dumbbell leg curl","Sliding leg curl","Banded leg curl","Razor curl","Single-leg glute bridge","Single-leg broad jump","Hurdle jump","Glute-ham explosive pull"],
+ Glutes:["Hip thrust","B-stance hip thrust","Single-leg hip thrust","Smith machine hip thrust","Hip thrust machine","Glute bridge","Kas glute bridge","Frog pump","Cable kickback","Glute kickback machine","Hip abduction machine","Cable hip abduction","Banded lateral walk","Curtsy lunge","Reverse hyperextension","Sumo deadlift","45° glute-focused back extension","Kettlebell hip thrust","Banded hip thrust","Single-leg glute bridge with weight","Step-up to knee drive","Deficit curtsy lunge","Cable glute pull-through","Standing cable abduction","Seated banded abduction","Hip adduction machine","Cable hip adduction","Copenhagen plank","Clamshell","Fire hydrant","Donkey kick","Glute ham hip thrust","Skater jump","Lateral bound","Kettlebell jump swing","Hip thrust jump"],
+ Calves:["Standing calf raise","Seated calf raise","Leg press calf raise","Smith machine calf raise","Calf press machine","Single-leg calf raise","Donkey calf raise","Tibialis raise","Seated dumbbell calf raise","Hack squat calf raise","Single-leg seated calf raise","Bent-knee calf raise","Farmer's walk on toes","Smith machine seated calf raise","Tibialis bar raise","Pogo jumps","Ankle hops","Lateral line hops","Single-leg pogo","Hurdle hop","Jump rope double unders"],
+ Abs:["Cable crunch","Crunch","Decline crunch","Reverse crunch","Bicycle crunch","Ab crunch machine","Hanging leg raise","Hanging knee raise","Captain's chair leg raise","Toes to bar","V-up","Hollow hold","Dead bug","Ab wheel rollout","Plank","Weighted plank","Side plank","Mountain climber","Russian twist","Landmine twist","Cable woodchopper","Pallof press","30° decline sit-up","45° decline crunch","Roman chair sit-up","45° oblique side bend","Dumbbell side bend","Cable oblique crunch","Kneeling cable oblique crunch","Hanging oblique knee raise","Weighted sit-up","Lying leg raise","Flutter kicks","Stir the pot","Body saw","Dragon flag","L-sit","Suitcase carry","Bird dog","Medicine ball rotational throw","Medicine ball side slam","Medicine ball sit-up throw"],
+ Forearms:["Wrist curl","Reverse wrist curl","Behind-the-back wrist curl","Wrist roller","Plate pinch","Farmer's carry","Dead hang","Barbell wrist curl","Cable wrist curl","Dumbbell reverse wrist curl","Wrist pronation","Wrist supination","Towel hang","Fat grip hold","Pinch block hold"]
 };
 const CARDIO=["Treadmill run","Treadmill incline walk","Outdoor run","Outdoor walk","Hiking","Stationary bike","Spin bike","Outdoor cycle","Assault bike","Rowing machine","Ski erg","Elliptical","Stair climber","Swimming","Jump rope","Sled push","Battle ropes","HIIT circuit"];
 const MUSCLES=Object.keys(GROUPS);
+const PLYO=new Set(["Box jump", "Squat jump", "Weighted jump squat", "Tuck jump", "Broad jump", "Depth jump", "Split squat jump", "Jumping lunge", "Single-leg box jump", "Seated box jump", "Trap bar jump", "Bounding", "Skater jump", "Lateral bound", "Kettlebell jump swing", "Hip thrust jump", "Single-leg broad jump", "Hurdle jump", "Glute-ham explosive pull", "Pogo jumps", "Ankle hops", "Lateral line hops", "Single-leg pogo", "Hurdle hop", "Jump rope double unders", "Plyo push-up", "Clap push-up", "Depth push-up", "Medicine ball chest pass", "Explosive incline push-up", "Medicine ball overhead throw", "Push press jump", "Medicine ball wall ball", "Medicine ball slam", "Explosive pull-up", "Medicine ball overhead backward throw", "Medicine ball rotational throw", "Medicine ball side slam", "Medicine ball sit-up throw", "Plyo triceps push-up"]);
 const EX={};for(const m of MUSCLES)for(const n of GROUPS[m])EX[n]=m;for(const n of CARDIO)EX[n]='Cardio';
 /* names used by earlier versions */
 Object.assign(EX,{"Leg curl":"Hamstrings","Calf raise":"Calves"});
@@ -742,6 +750,7 @@ const ART={
 };
 const kind=n=>{
  if(isCardio(n))return'cardio';
+ if(PLYO.has(n)||/medicine ball|pistol|shrimp|l-sit|dragon flag|body saw|bird dog|flutter|clamshell|fire hydrant|donkey kick|copenhagen/i.test(n))return'body';
  if(/leg press|hack|pendulum|v-squat|belt squat/i.test(n))return'press';
  if(/pull-up|chin-up|hanging|captain|dip$|nordic|toes to bar|dead hang/i.test(n)&&!/bench dip/i.test(n))return'bar';
  if(/cable|pulldown|pushdown|face pull|kickback$|straight-arm|crossover|woodchopper|pallof|rope/i.test(n))return'cable';
@@ -1183,7 +1192,7 @@ const HEAD_RULES=[
  ['Shoulders',/shrug/i,['traps_up']],
  ['Shoulders',/upright/i,['delt_side','traps_up']],
  ['Shoulders',/lateral|side raise|lean.?away|y.?raise|upright/i,['delt_side']],
- ['Shoulders',/rear|face pull|reverse (pec|fly)|reverse cable/i,['delt_rear']],
+ ['Shoulders',/rear|t.?raise|face pull|reverse (pec|fly)|reverse cable/i,['delt_rear']],
  ['Shoulders',/front raise/i,['delt_front']],
  ['Shoulders',/press|arnold|landmine|pike|handstand|push/i,['delt_front','delt_side']],
  ['Chest',/incline|low.?to.?high|reverse.?grip bench/i,['pec_upper','delt_front']],
@@ -1198,7 +1207,7 @@ const HEAD_RULES=[
  ['Triceps',/pushdown|push.?down|kickback|reverse.?grip/i,['tri_lat','tri_med']],
  ['Triceps',/.*/,['tri_long','tri_lat','tri_med']],
  ['Back',/shrug|upright/i,['traps_up']],
- ['Back',/deadlift|good morning|back extension|hyperextension|superman|rack pull/i,['erectors','glute_max','bi_fem','semi']],
+ ['Back',/deadlift|good morning|back extension|hyperextension|superman|rack pull|block pull|jefferson/i,['erectors','glute_max','bi_fem','semi']],
  ['Back',/pull.?up|chin.?up|pulldown|pull.?down|straight.?arm|pullover|lat /i,['lats','teres']],
  ['Back',/row|seal|t.?bar|inverted/i,['traps_mid','lats','teres','delt_rear']],
  ['Back',/.*/,['traps_mid','lats']],
@@ -1206,20 +1215,20 @@ const HEAD_RULES=[
  ['Forearms',/wrist curl|grip|gripper/i,['fa_flex']],
  ['Forearms',/.*/,['fa_flex','fa_ext','brachiorad']],
  ['Abs',/bicycle/i,['abs','obliques']],
- ['Abs',/oblique|side|twist|woodchop|russian|pallof|windmill/i,['obliques']],
+ ['Abs',/oblique|side|twist|woodchop|russian|pallof|windmill|rotation|suitcase/i,['obliques']],
  ['Abs',/.*/,['abs']],
  ['Quads',/extension/i,['rect_fem','vast_lat','vast_med']],
  ['Quads',/sissy|spanish/i,['rect_fem','vast_med']],
  ['Quads',/split|lunge|step|bulgarian/i,['vast_lat','vast_med','glute_max']],
  ['Quads',/.*/,['vast_lat','vast_med','rect_fem','glute_max','adductors']],
  ['Hamstrings',/romanian|rdl|stiff|good morning|deadlift/i,['bi_fem','semi','glute_max','erectors']],
- ['Hamstrings',/swing|pull.?through/i,['glute_max','bi_fem','semi']],
+ ['Hamstrings',/swing|pull.?through|bridge/i,['glute_max','bi_fem','semi']],
  ['Hamstrings',/.*/,['bi_fem','semi']],
  ['Glutes',/abduct|clam|band walk|lateral walk|side.?lying|fire hydrant/i,['glute_med']],
  ['Glutes',/adduct|copenhagen/i,['adductors']],
  ['Glutes',/sumo/i,['glute_max','adductors','erectors']],
  ['Glutes',/.*/,['glute_max']],
- ['Calves',/seated|soleus/i,['soleus']],
+ ['Calves',/seated|soleus|bent.?knee/i,['soleus']],
  ['Calves',/tibialis|toe raise|dorsi/i,['tibialis']],
  ['Calves',/.*/,['gastro_med','gastro_lat','soleus']]
 ];
@@ -1249,13 +1258,20 @@ const STD={
  'Squat':['Quads',[.75,1.25,1.5,2.25,2.75]],'Front squat':['Quads',[.6,.9,1.25,1.75,2.25]],'Smith machine squat':['Quads',[.7,1.1,1.45,2.1,2.6]],'Leg press':['Quads',[1.25,2,3,4,5.25]],'Hack squat machine':['Quads',[.75,1.25,1.75,2.5,3.25]],'Leg extension':['Quads',[.5,.75,1,1.5,2]],
  'Deadlift':['Back',[1,1.5,2,2.5,3]],'Barbell row':['Back',[.5,.75,1,1.5,1.75]],'Lat pulldown':['Back',[.5,.75,1,1.25,1.5]],'Seated cable row':['Back',[.5,.75,1,1.25,1.6]],'Dumbbell row':['Back',[.25,.4,.6,.8,1]],
  'Romanian deadlift':['Hamstrings',[.75,1.1,1.5,2,2.5]],'Lying leg curl':['Hamstrings',[.3,.5,.75,1,1.3]],'Seated leg curl':['Hamstrings',[.35,.55,.8,1.1,1.4]],'Leg curl':['Hamstrings',[.3,.5,.75,1,1.3]],
- 'Hip thrust':['Glutes',[.75,1.25,1.75,2.5,3.25]],
+ 'Hip thrust':['Glutes',[.75,1.25,1.75,2.5,3.25]],'Smith machine hip thrust':['Glutes',[.7,1.15,1.65,2.35,3.1]],'Hip thrust machine':['Glutes',[.6,1,1.5,2.2,2.9]],'Glute bridge':['Glutes',[.6,1,1.5,2.1,2.8]],'Sumo deadlift':['Glutes',[1,1.5,2,2.5,3]],'Hip abduction machine':['Glutes',[.5,.8,1.15,1.6,2.1]],'Cable kickback':['Glutes',[.08,.15,.25,.38,.5]],'Glute kickback machine':['Glutes',[.3,.5,.8,1.1,1.5]],'Bulgarian split squat':['Glutes',[.2,.35,.5,.75,1]],
  'Overhead press':['Shoulders',[.35,.55,.75,1,1.3]],'Dumbbell shoulder press':['Shoulders',[.15,.25,.35,.5,.65]],'Shoulder press machine':['Shoulders',[.3,.5,.75,1,1.3]],'Lateral raise':['Shoulders',[.05,.1,.15,.22,.3]],
  'Barbell curl':['Biceps',[.2,.4,.6,.85,1.15]],'EZ-bar curl':['Biceps',[.2,.4,.6,.85,1.15]],'Dumbbell curl':['Biceps',[.1,.15,.25,.37,.5]],'Hammer curl':['Biceps',[.1,.17,.27,.4,.52]],'Preacher curl':['Biceps',[.2,.35,.5,.7,.9]],'Cable curl':['Biceps',[.2,.35,.55,.75,1]],
  'Triceps pushdown':['Triceps',[.25,.45,.65,.9,1.2]],'Rope pushdown':['Triceps',[.2,.35,.55,.75,1]],'Skull crusher':['Triceps',[.15,.3,.45,.65,.85]],'Close-grip bench press':['Triceps',[.45,.7,.95,1.3,1.7]],
  'Standing calf raise':['Calves',[.5,1,1.5,2.25,3]],'Seated calf raise':['Calves',[.3,.6,1,1.5,2]],'Leg press calf raise':['Calves',[1.25,2,3,4,5.25]],
  'Cable crunch':['Abs',[.3,.5,.75,1,1.4]],'Wrist curl':['Forearms',[.2,.35,.5,.7,.9]],"Farmer's carry":['Forearms',[.25,.5,.75,1,1.25]]
 };
+/* big compound lifts also rank the muscles that help: [lift, muscle, standards] */
+const STD2=[['Squat','Glutes',[.75,1.25,1.5,2.25,2.75]],['Deadlift','Glutes',[1,1.5,2,2.5,3]],['Romanian deadlift','Glutes',[.75,1.1,1.5,2,2.5]],['Deadlift','Hamstrings',[1,1.5,2,2.5,3]],['Pull-up','Back',[.01,.15,.4,.7,1]],['Chin-up','Biceps',[.01,.15,.4,.7,1]]];
+const STDALL=[...Object.entries(STD).map(([n,[m,t]])=>[n,m,t]),...STD2];
+const stdFor=(n,m)=>{const r=STDALL.find(x=>x[0]===n&&x[1]===m);return r&&r[2]};
+/* main muscle counts fully; muscles that help (from the heads an exercise works) count as half a set */
+const shareCache=new Map();
+function shares(n){if(shareCache.has(n))return shareCache.get(n);const m=muscle(n),o={[m]:1};for(const h of headsOf(n)){const g=HEAD[h][0];if(!(g in o))o[g]=.5}shareCache.set(n,o);return o}
 const MTIERS=[['Iron','#8f9aa6'],['Bronze','#d98c4e'],['Silver','#e6eaef'],['Gold','#f5c542'],['Platinum','#78e3d6'],['Diamond','#8db7ff'],['Titan','#ff5d5d']];
 const MCUT=[0,.9,1.6,2.3,3,3.7,4.4];
 const LVLN=['Beginner','Novice','Intermediate','Advanced','Elite'];
@@ -1268,17 +1284,17 @@ function muscleRanks(){
  const bw=bwNow(),key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(bw?bw.w:0)+'|'+JSON.stringify(S.profile||{})+'|'+new Date().toDateString();
  if(MR&&MRkey===key)return MR;
  const since=Date.now()-180*864e5,from4=Date.now()-28*864e5,best={},recent={},sets4={},ever={};
- for(const l of LOGS){const d=new Date(l.date);for(const e of l.ex){const m=muscle(e.n);if(isCardio(e.n))continue;ever[m]=1;const b=Math.max(0,...e.sets.map(e1));best[e.n]=Math.max(best[e.n]||0,b);if(d>=since)recent[e.n]=Math.max(recent[e.n]||0,b);if(d>=from4)sets4[m]=(sets4[m]||0)+work(e.sets).length}}
+ for(const l of LOGS){const d=new Date(l.date);for(const e of l.ex){if(isCardio(e.n))continue;const b=Math.max(0,...e.sets.map(e1));best[e.n]=Math.max(best[e.n]||0,b);if(d>=since)recent[e.n]=Math.max(recent[e.n]||0,b);const ws=work(e.sets).length;for(const [m,w] of Object.entries(shares(e.n))){if(ws||w===1)ever[m]=1;if(d>=from4)sets4[m]=(sets4[m]||0)+ws*w}}}
  const out={};
  for(const m of MUSCLES){
   const wk=(sets4[m]||0)/4,T=Math.min(4,wk/4),F=strengthF(m);
   let L=null,ex=null,e1v=0;
-  if(bw)for(const [n,[mm,std]] of Object.entries(STD)){if(mm!==m)continue;const v=recent[n]||(best[n]?best[n]*.9:0);if(!v)continue;const th=std.map(x=>x*F),l=lvlFrom(v/bw.w,th);if(L==null||l>L){L=l;ex=n;e1v=v}}
+  if(bw)for(const [n,mm,std] of STDALL){if(mm!==m)continue;const v=recent[n]||(best[n]?best[n]*.9:0);if(!v)continue;const th=std.map(x=>x*F),l=lvlFrom(v/bw.w,th);if(L==null||l>L){L=l;ex=n;e1v=v}}
   const Sc=L!=null?.75*L+.3125*T*1.25*.8:T*.45;
   let t=-1;if(ever[m])for(let k=0;k<MCUT.length;k++)if(Sc>=MCUT[k])t=k;
   let next=null;
   if(t>=0&&t<6){const need=MCUT[t+1];
-   if(L!=null){const Ln=(need-.3125*T)/.75;if(Ln>L+.01){const th=STD[ex][1].map(x=>x*F);next={kind:'lift',ex,kg:Math.ceil(ratioFor(Math.min(5,Ln),th)*bw.w*2)/2}}else next={kind:'train'}}
+   if(L!=null){const Ln=(need-.3125*T)/.75;if(Ln>L+.01){const th=stdFor(ex,m).map(x=>x*F);next={kind:'lift',ex,kg:Math.ceil(ratioFor(Math.min(5,Ln),th)*bw.w*2)/2}}else next={kind:'train'}}
    else next={kind:bw?'lift-any':'bw'}}
   out[m]={tier:t,score:Sc,L,T,wk,ex,e1:e1v,pct:L!=null?pctFrom(L):null,lvl:L==null?null:L<1?'Getting started':LVLN[Math.min(4,Math.floor(L)-1)],next};
  }
@@ -1321,6 +1337,10 @@ const BADGES=[
  ['s8','Two months strong','Hit your weekly goal 8 weeks in a row','flame','Consistency'],
  ['s26','Half-year hero','Hit your weekly goal 26 weeks in a row','flame','Consistency'],
  ['s52','Year of iron','Hit your weekly goal 52 weeks in a row','flame','Consistency'],
+ ['d7','Seven up','Keep a 7-day gym streak','flame','Consistency'],
+ ['d30','Month of momentum','Keep a 30-day gym streak','flame','Consistency'],
+ ['d100','100-day club','Keep a 100-day gym streak','crown','Consistency'],
+ ['d365','Year-rounder','Keep a 365-day gym streak','crown','Consistency'],
  ['double','Double day','Finish two workouts on the same day','repeat','Consistency'],
  ['weekend','Weekend warrior','Train on a Saturday and Sunday in the same week','cal','Consistency'],
  ['comeback','Comeback','Train again after 3 weeks or more off','repeat','Consistency'],
@@ -1372,8 +1392,13 @@ const BADGES=[
 ];
 const BCATS=['Consistency','Strength','Volume','Cardio','Variety','Body'];
 let G=null,Gkey='';
+const dnum=d=>{const x=new Date(d);return Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5)};
+const restAllow=goal=>goal>=7?1:Math.max(2,Math.ceil(7/goal));
+function dayStreakCard(g){const d=g.day,n=d.days,since=d.since,left=n?d.allow-since:0;
+ const msg=!n?(d.since==null?'Finish a workout to start your streak.':'Train today to start a new one.'):since===0?'Trained today. Rest days won\'t break it.':left>0?`Rest day, streak safe. You can rest ${left} more day${left===1?'':'s'} in a row.`:left===0?'Rest day, streak safe. Train tomorrow to keep it going.':'Train today or your streak ends tonight.';
+ return`<section class="card dstreak ${n?'':'off'} ${n&&left<0?'warn':''}"><span class="fl">${ic('flame')}</span><div class="t"><b>${n?`${n}-day streak`:'No streak yet'}</b><span>${msg}</span></div><div class="bst"><b>${d.best}</b><span>best</span></div></section>`}
 function game(){
- const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
+ const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+new Date().toDateString()+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
  if(G&&Gkey===key)return G;
  const goal=S.goal||3,best={},per={},weeks={},goalLog={},badges={},musW={};
  let xp=0,prs=0,sets=0,volT=0,timeT=0,n=0,cMin=0,cDist=0,wuN=0,prevD=0;const tried=new Set(),days={},lb=S.unit==='lb',bwv=(bwNow()||{}).w||0;
@@ -1407,11 +1432,16 @@ function game(){
  /* goal streaks */
  let run=0,bestRun=0;
  if(LOGS.length){const cur=weekStart().getTime();for(let w=weekStart(new Date(LOGS[0].date));w.getTime()<=cur;w.setDate(w.getDate()+7)){const k=w.getTime();if((weeks[k]||0)>=goal){run++;bestRun=Math.max(bestRun,run);const l=LOGS.find(x=>x.id===goalLog[k]);if(l)for(const [id,v] of [['s3',3],['s8',8],['s26',26],['s52',52]])if(run>=v)unlock(id,l)}else if(k!==cur)run=0}}
+ /* day streak: rest days are fine as long as you don't skip too many in a row */
+ const RA=restAllow(goal);let dStart=null,dPrev=null,dBest=0;
+ for(const l of LOGS){const dn=dnum(l.date);if(dPrev!=null&&dn<=dPrev)continue;if(dPrev==null||dn-dPrev-1>RA)dStart=dn;dPrev=dn;const len=dn-dStart+1;if(len>dBest)dBest=len;for(const [id,v] of [['d7',7],['d30',30],['d100',100],['d365',365]])if(len>=v)unlock(id,l)}
+ const dToday=dnum(new Date()),dAlive=dPrev!=null&&dToday-dPrev-1<=RA,dayStreak=dAlive?dToday-dStart+1:0;
+ const dayInfo={days:dayStreak,best:Math.max(dBest,dayStreak),since:dPrev==null?null:dToday-dPrev,allow:RA};
  /* body and muscle badges */
  {const bws=S.bw||[],at=d=>({at:d,log:''});if(bws.length>=10&&!badges.bw10)badges.bw10=at(bws[9].d);const gw=S.profile&&S.profile.gw;if(gw&&bws.length){const up=gw>bws[0].w,hit=bws.find(x=>up?x.w>=gw:x.w<=gw);if(hit&&!badges.goalw)badges.goalw=at(hit.d)}
   const mr=muscleRanks(),ts=MUSCLES.map(m=>mr[m].tier),today=dstr(new Date());if(ts.some(t=>t>=3))badges.mgold=at(today);if(ts.every(t=>t>=2))badges.mall=at(today);if(ts.some(t=>t>=6))badges.mtitan=at(today)}
  let streak=0;{const w=weekStart();if((weeks[w.getTime()]||0)<goal)w.setDate(w.getDate()-7);while((weeks[w.getTime()]||0)>=goal){streak++;w.setDate(w.getDate()-7)}}
- G={xp,prs,sets,volT,timeT,n,cMin,cDist,per,weeks,badges,streak,bestRun,weekCount:weeks[weekStart().getTime()]||0,goal};Gkey=key;return G;
+ G={xp,prs,sets,volT,timeT,n,cMin,cDist,per,weeks,badges,streak,bestRun,day:dayInfo,weekCount:weeks[weekStart().getTime()]||0,goal};Gkey=key;return G;
 }
 let embN=0;
 function emblem(level,size=64,dim=false){
@@ -1456,6 +1486,7 @@ function vTrain(){
  ${S.plans.length?`<section class="prog-card ${ui.progClosed?'closed':''}"><button class="prog-h" data-a="togprog" aria-expanded="${!ui.progClosed}"><span class="pic red lg" aria-hidden="true"><svg viewBox="0 0 64 64">${ART.dumbbell}</svg></span><div class="t"><b>${esc(pname).replace(/\//g,'/<wbr>')}</b><span>${S.plans.length} workout${S.plans.length===1?'':'s'}</span></div><span class="chev">${ic('cup')}</span></button>
  ${S.plans.map((p,k)=>{const done=doneN.has(p.name);return`<button class="prow ${done?'done':''}" data-a="plansheet" data-id="${p.id}"><div class="t"><span class="dayn">Day ${k+1}${p.days.length?', '+ORDER.filter(d=>p.days.includes(d)).map(d=>DN[d]).join(' '):''}</span><b>${esc(p.name)}</b><span class="ex">${esc(p.ex.join(', '))||'No exercises yet'}</span><div class="tags">${ms(p).map(m=>`<i>${esc(m)}</i>`).join('')}</div></div><span class="cbx" role="img" aria-label="${done?'Done this week':'Not done yet'}">${ic('check','')}</span></button>`}).join('')}</section>`
  :emptyBox('plans','Your program is empty','Each plan you build shows here, with a tick once it is done each week.',`<button class="btn pri" data-a="edit" data-id="">${ic('plus')}Build a plan</button>`)}
+ <h2>Gym Streak</h2>${dayStreakCard(g)}
  <h2>Weekly Goal</h2>
  <section class="card goalc">${ring(g.weekCount,goal)}<div class="t"><b>${g.weekCount} of ${goal} workouts</b><span>${left?`${left} more this week to earn <strong>+${XP.goal} XP</strong>`:`Goal hit this week. Nice work.`}</span>${g.streak?`<div class="streak">${ic('flame')}<b>${g.streak}</b> week streak</div>`:`<div class="streak off">${ic('flame')}Hit your goal to start a streak</div>`}</div></section>
  ${canEdit()&&!cloud?'<p class="muted sm" style="margin-top:12px;text-align:center">Tap a past day at the top to log a workout you missed.</p>':''}`;
@@ -1495,6 +1526,7 @@ function vDash(){
   <div class="seg">${[[0,'This week'],[1,'Last week']].map(([v,t])=>`<button class="${(ui.dweek||0)===v?'on':''}" data-a="dweek" data-v="${v}">${t}</button>`).join('')}</div>`)}
  ${installCard('home')}
  <button class="card player" data-a="tab" data-t="levels" style="--rk:${rk.color}">${emblem(lv.level,60)}<div class="t"><div class="pl1"><b>Level ${lv.level}</b><span>${rk.full}</span></div><div class="xpbar"><i style="width:${lv.into/lv.need*100}%"></i></div><div class="xpt"><span>${fmt(lv.into)} / ${fmt(lv.need)} XP</span><span>${g.streak?g.streak+' week streak':fmt(g.xp)+' XP total'}</span></div></div></button>
+ ${dayStreakCard(g)}
  <h2>Insights &amp; Analytics</h2>
  ${LOGS.length?`<div class="ins">
   ${card('Workouts','Last 7 workouts',sparkBars(last.map(setCount),'var(--orange)'),setCount(LOGS[LOGS.length-1]),' sets','data-a="tab" data-t="history"')}
@@ -1522,7 +1554,7 @@ function vLevels(){
  <p class="muted sm" style="margin-top:10px">Each rank has three divisions, III, II then I, before you move up. Higher ranks earn side blades, a crown and then wings.</p>
  <h2>Muscle Ranks</h2>${muscleCard()}
  <h2>How to Earn XP</h2><div class="card earn"><div><b>+${XP.workout}</b><span>each workout</span></div><div><b>+${XP.set}</b><span>each set</span></div><div><b>+${XP.pr}</b><span>each record</span></div><div><b>+${XP.goal}</b><span>weekly goal</span></div></div>
- <h2>Lifetime</h2><div class="lstat">${[[g.n,'Workouts'],[fmt(g.sets),'Sets'],[fmtVol(g.volT),S.unit+' lifted'],[g.prs,'Records'],[hrs,'Hours trained'],[fmt(Math.round(g.cMin)),'Cardio minutes'],[g.bestRun,'Best streak']].map(([v,t])=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
+ <h2>Lifetime</h2><div class="lstat">${[[g.n,'Workouts'],[fmt(g.sets),'Sets'],[fmtVol(g.volT),S.unit+' lifted'],[g.prs,'Records'],[hrs,'Hours trained'],[fmt(Math.round(g.cMin)),'Cardio minutes'],[g.bestRun,'Best week streak'],[g.day.best,'Best day streak']].map(([v,t])=>`<div class="stat"><b>${v}</b><span>${t}</span></div>`).join('')}</div>
  <h2>Achievements <small>${got} of ${BADGES.length}</small></h2>
  ${BCATS.map(cat=>{const list=BADGES.filter(b=>b[4]===cat),n=list.filter(b=>g.badges[b[0]]).length;return`<h3 class="bcat">${cat}<span>${n} of ${list.length}</span></h3><div class="badges">${list.map(([id,nm,d,i])=>{const u=g.badges[id];return`<div class="badge ${u?'on':''}" title="${esc(d)}"><span class="hex">${ic(u?i:'lock','')}</span><b>${nm}</b><em>${u?new Date(u.at).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):esc(d)}</em></div>`}).join('')}</div>`}).join('')}`;
 }
@@ -1695,7 +1727,7 @@ function sheetHTML(){
   const multi=s.t!=='prog'&&s.t!=='swap';
   return`<h3>${s.t==='prog'?'Choose exercise':s.t==='swap'?'Swap for':'Add exercises'}</h3>
   <div class="search">${ic('search')}<input class="field" id="q" placeholder="Search or name your own machine" value="${esc(s.q)}" autocomplete="off" aria-label="Search exercises"></div>
-  <div class="chips" style="margin-bottom:8px">${['All','Mine',...MUSCLES,'Cardio'].map(m=>`<button class="chip ${s.m===m?'on':''}" data-a="pm" data-m="${m}">${m==='Mine'?'My machines':m}</button>`).join('')}</div>
+  <div class="chips" style="margin-bottom:8px">${['All','Mine',...MUSCLES,'Plyometrics','Cardio'].map(m=>`<button class="chip ${s.m===m?'on':''}" data-a="pm" data-m="${m}">${m==='Mine'?'My machines':m}</button>`).join('')}</div>
   <div class="scroll" id="plist">${pickList()}</div>
   ${multi?`<div class="sheet-f"><button class="btn ghost" data-a="close">Cancel</button><button class="btn pri" data-a="pickdone" ${s.sel.length?'':'disabled'}>Add ${s.sel.length||''}</button></div>`:''}`;
  }
@@ -1740,7 +1772,7 @@ function sheetHTML(){
  if(s.type==='muscle'){const r=muscleRanks()[s.m],t=r.tier,col=t<0?'#555':MTIERS[t][1],bw=bwNow(),u=S.unit,c={};
   const nx=r.next,nt=t>=0&&t<6?MTIERS[t+1][0]:'';
   const how=!nx?(t===6?'Top rank. Keep it up.':'Log a set for this muscle to get ranked.'):nx.kind==='lift'?`Get your ${esc(nx.ex)} one-rep max to about ${fmt(nx.kg)} ${u}, while training it as often as now.`:nx.kind==='train'?`Train ${s.m.toLowerCase()} more often. You are doing about ${fmt(Math.round(r.wk*10)/10)} sets a week; aim for 10 to 16.`:nx.kind==='bw'?'Add your body weight in More so your strength can count.':`Log one of the key lifts for ${s.m.toLowerCase()} so your strength can be ranked.`;
-  const keys=Object.entries(STD).filter(([,v])=>v[0]===s.m).map(([n])=>n);
+  const keys=STDALL.filter(x=>x[1]===s.m).map(x=>x[0]);
   return`<div class="mhead"><span class="mgem big" style="--c:${col}"></span><div><span class="muted">${s.m}</span><h3>${t<0?'Unranked':MTIERS[t][0]}</h3></div></div>
   <div class="mbd"><div class="stat"><b>${r.L!=null?r.lvl:'–'}</b><span>Strength for your size${r.pct!=null?`, stronger than about ${r.pct}% of lifters`:''}</span></div><div class="stat"><b>${fmt(Math.round(r.wk*10)/10)}</b><span>Sets a week, last 4 weeks</span></div></div>
   ${r.ex?`<p class="muted sm" style="margin:10px 0 0">Based on your ${esc(r.ex)}: about ${fmt(Math.round(r.e1))} ${u} one-rep max${bw?`, ${(r.e1/bw.w).toFixed(2)} times your body weight`:''}.</p>`:''}
@@ -1764,13 +1796,13 @@ function pickList(){
  let names=Object.keys(A);
  if(s.t==='prog'){const d=new Set(LOGS.flatMap(l=>l.ex.map(e=>e.n)));names=names.filter(n=>d.has(n));}
  if(s.t==='swap'&&S.live){const cur=S.live.ex[s.idx].n;names=names.filter(n=>n!==cur)}
- if(s.m==='Mine')names=names.filter(n=>S.custom[n]);else if(s.m!=='All')names=names.filter(n=>A[n]===s.m);
+ if(s.m==='Mine')names=names.filter(n=>S.custom[n]);else if(s.m==='Plyometrics')names=names.filter(n=>PLYO.has(n));else if(s.m!=='All')names=names.filter(n=>A[n]===s.m);
  if(q)names=names.filter(n=>n.toLowerCase().includes(q));
  names.sort((a,b)=>(S.custom[b]?1:0)-(S.custom[a]?1:0)||a.localeCompare(b));
  const exact=Object.keys(A).some(n=>n.toLowerCase()===q);
  const add=s.t!=='prog'&&s.t!=='swap'&&q&&!exact?`<button class="pl new" data-a="newex">${'<span class="pic">'+ic('plus')+'</span>'}<div class="t"><b>Add “${esc(s.q.trim())}”</b><span>Save it as your own machine or exercise</span></div></button>`:'';
  const mine=s.t!=='prog'&&s.t!=='swap'&&!q&&(s.m==='All'||s.m==='Mine')?`<button class="pl new" data-a="newex">${'<span class="pic">'+ic('plus')+'</span>'}<div class="t"><b>Add your own machine</b><span>For equipment at your gym that is not listed</span></div></button>`:'';
- return add+mine+(names.map(n=>{const on=s.sel.includes(n);return`<button class="pl ${on?'on':''}" data-a="pickex" data-n="${esc(n)}" aria-pressed="${on}">${pic(n)}<div class="t"><b>${esc(n)}</b><span>${esc(A[n])}${S.custom[n]?', your machine':''}</span></div>${s.t==='prog'||s.t==='swap'?ic('chev'):`<span class="ck">${ic('check','')}</span>`}</button>`}).join('')||(add?'':`<p class="muted" style="padding:24px 0;text-align:center">${s.t==='prog'?'No logged exercises match.':'No matches. Type a name to add your own.'}</p>`));
+ return add+mine+(names.map(n=>{const on=s.sel.includes(n);return`<button class="pl ${on?'on':''}" data-a="pickex" data-n="${esc(n)}" aria-pressed="${on}">${pic(n)}<div class="t"><b>${esc(n)}</b><span>${PLYO.has(n)?'Plyometric, ':''}${esc(A[n])}${S.custom[n]?', your machine':''}</span></div>${s.t==='prog'||s.t==='swap'?ic('chev'):`<span class="ck">${ic('check','')}</span>`}</button>`}).join('')||(add?'':`<p class="muted" style="padding:24px 0;text-align:center">${s.t==='prog'?'No logged exercises match.':'No matches. Type a name to add your own.'}</p>`));
 }
 let yesFn=null,lastFocus=null;
 function openSheet(s){lastFocus=document.activeElement;ui.sheet=s;drawSheet(true)}
