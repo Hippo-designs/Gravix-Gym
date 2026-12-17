@@ -1433,6 +1433,7 @@ function ring(done,goal,size=92){
  return`<svg class="ring2" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${s}<text x="${c}" y="${c+9}" text-anchor="middle" font-family="Figtree,system-ui,sans-serif" font-weight="700" font-size="28" fill="#fff">${Math.min(done,99)}/${goal}</text></svg>`;
 }
 const canEdit=()=>cloud||acct.admin;
+const canEditLog=l=>!!l&&(canEdit()||dkey(l.date)===dkey(new Date()));
 const canDelete=l=>canEdit()||Date.now()-new Date(l.date).getTime()<864e5;
 
 function vTrain(){
@@ -1552,16 +1553,16 @@ function vMore(){
 const pad2=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 function openLogEditor(l,day){
- if(!canEdit())return;
- if(l){const st=new Date(new Date(l.date).getTime()-(l.dur||0));ui.le={id:l.id,name:l.name,date:dstr(st),time:pad2(st.getHours())+':'+pad2(st.getMinutes()),mins:Math.max(1,Math.round((l.dur||3600000)/60000)),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),sets:e.sets.map(s=>isCardio(e.n)?{t:String(num(s.t)),d:num(s.d)?String(num(s.d)):''}:{kg:String(num(s.kg)),r:String(s.r),...(s.w?{w:1}:{})})}))}}
+ if(l?!canEditLog(l):!canEdit())return;
+ if(l){const st=new Date(new Date(l.date).getTime()-(l.dur||0));ui.le={id:l.id,name:l.name,date:dstr(st),time:pad2(st.getHours())+':'+pad2(st.getMinutes()),mins:Math.max(1,Math.round((l.dur||3600000)/60000)),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),sets:e.sets.map(s=>isCardio(e.n)?{t:String(num(s.t)),d:num(s.d)?String(num(s.d)):''}:{kg:String(num(s.kg)),r:String(s.r),...(s.w?{w:1}:{})})})),lock:!canEdit()}}
  else ui.le={id:'',name:'Workout',date:day||dstr(new Date(Date.now()-864e5)),time:'18:00',mins:60,ex:[]};
  ui.backY=scrollY;
 }
 function vLogEdit(){
  const e=ui.le;
- return`${header(e.id?'Edit workout':'Log past workout','Admin',`<button class="iconbtn" data-a="leclose" aria-label="Close">${ic('x')}</button>`)}
+ return`${header(e.id?'Edit workout':'Log past workout',e.lock?'Fix anything you got wrong today':'Admin',`<button class="iconbtn" data-a="leclose" aria-label="Close">${ic('x')}</button>`)}
  <div class="card"><label class="l" for="le-name" style="margin-top:0">Workout name</label><input class="field" id="le-name" data-lf="name" maxlength="40" value="${esc(e.name)}">
- <div class="le3"><div><label class="l" for="le-date">Date</label><input class="field" id="le-date" type="date" data-lf="date" value="${esc(e.date)}" max="${dstr(new Date())}"></div><div><label class="l" for="le-time">Start time</label><input class="field" id="le-time" type="time" data-lf="time" value="${esc(e.time)}"></div><div><label class="l" for="le-mins">Minutes</label><input class="field" id="le-mins" type="number" inputmode="numeric" min="1" data-lf="mins" value="${esc(e.mins)}"></div></div></div>
+ <div class="le3"><div><label class="l" for="le-date">Date</label><input class="field" id="le-date" type="date" data-lf="date" value="${esc(e.date)}" max="${dstr(new Date())}"${e.lock?' readonly aria-readonly="true"':''}></div><div><label class="l" for="le-time">Start time</label><input class="field" id="le-time" type="time" data-lf="time" value="${esc(e.time)}"></div><div><label class="l" for="le-mins">Minutes</label><input class="field" id="le-mins" type="number" inputmode="numeric" min="1" data-lf="mins" value="${esc(e.mins)}"></div></div></div>
  <div class="stack" style="margin-top:12px">${e.ex.map((x,i)=>`<section class="card ex"><div class="ex-h">${pic(x.n)}<div class="t"><b>${esc(x.n)}</b><span>${esc(muscle(x.n))}</span></div><button class="iconbtn" data-a="lermex" data-i="${i}" aria-label="Remove ${esc(x.n)}">${ic('x')}</button></div>
   ${(()=>{const c=isCardio(x.n),[f1,f2]=c?['t','d']:['kg','r'];return`<div class="grid4 gh"><span>${c?'Round':'Set'}</span><span>${c?'min':S.unit}</span><span>${c?dU():'Reps'}</span><span></span></div>
   ${x.sets.map((s,j)=>`<div class="grid4 sr ${s.w?'wu':''}"><span class="n">${setLabel(x.sets,j)}</span><input type="number" inputmode="decimal" step="any" min="0" aria-label="${c?'Minutes':'Weight'} for ${j+1}" value="${esc(s[f1]??'')}" data-li="${i}" data-lj="${j}" data-lk="${f1}" placeholder="0"><input type="number" inputmode="decimal" step="any" min="0" aria-label="${c?'Distance':'Reps'} for ${j+1}" value="${esc(s[f2]??'')}" data-li="${i}" data-lj="${j}" data-lk="${f2}" placeholder="0"><button class="tick" data-a="lermset" data-i="${i}" data-j="${j}" aria-label="Remove set ${j+1}">${ic('x','')}</button></div>`).join('')}`})()}
@@ -1681,7 +1682,7 @@ function vHistory(){
    <div class="fh"><div class="t"><b>${esc(l.name)}</b><span>${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}, ${d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="fmap">${bodySVG('front',c)}${bodySVG('back',c)}</div></div>
    <div class="fstats"><div><span>XP</span><b class="xpg">+${(game().per[l.id]||{}).xp||0}</b></div><div><span>Time</span><b>${l.dur?dur(l.dur):'–'}</b></div><div><span>Volume</span><b>${fmtVol(logVol(l))} ${S.unit}</b></div><div><span>Sets</span><b>${setCount(l)}</b></div>${prs.length?`<div><span>Records</span><b>${prs.length}</b></div>`:''}</div>
    <div class="fex">${l.ex.map(e=>{const best=e.sets.reduce((b,s)=>sc(e.n,s)>sc(e.n,b)?s:b,e.sets[0]);return`<button class="fe" data-a="exd" data-n="${esc(e.n)}">${pic(e.n)}<div class="t"><b>${work(e.sets).length||e.sets.length} × ${esc(e.n)}${e.g?'<span class="sstag">Linked</span>':''}${prs.includes(e.n)?'<span class="pr">PR</span>':''}</b>${open?`<span>${e.sets.map(s=>esc(setTxt(e.n,s))).join('; ')}</span>`:''}</div><em>${esc(setTxt(e.n,best))}</em></button>`}).join('')}</div>
-   <div class="ff"><button class="link" data-a="openlog" data-id="${esc(l.id)}" aria-expanded="${open}">${open?'Hide sets':'Show all sets'}</button><span style="flex:1"></span>${canEdit()?`<button class="btn sm ghost" data-a="editlog" data-id="${esc(l.id)}">${ic('edit')}Edit</button>`:''}<button class="btn sm" data-a="repeat" data-id="${esc(l.id)}">${ic('repeat')}Do again</button>${open&&canDelete(l)?`<button class="iconbtn" data-a="dellog" data-id="${esc(l.id)}" aria-label="Delete workout">${ic('trash')}</button>`:''}</div>
+   <div class="ff"><button class="link" data-a="openlog" data-id="${esc(l.id)}" aria-expanded="${open}">${open?'Hide sets':'Show all sets'}</button><span style="flex:1"></span>${canEditLog(l)?`<button class="btn sm ghost" data-a="editlog" data-id="${esc(l.id)}">${ic('edit')}Edit</button>`:''}<button class="btn sm" data-a="repeat" data-id="${esc(l.id)}">${ic('repeat')}Do again</button>${open&&canDelete(l)?`<button class="iconbtn" data-a="dellog" data-id="${esc(l.id)}" aria-label="Delete workout">${ic('trash')}</button>`:''}</div>
   </article>`;
  }
  return header('History',`${LOGS.length} workout${LOGS.length===1?'':'s'} logged`,canEdit()?`<button class="btn sm" data-a="newlog">${ic('plus')}Past workout</button>`:'')+out;
@@ -1710,7 +1711,7 @@ function sheetHTML(){
   <div class="sum"><div class="stat"><b>${dur(l.dur).replace(' min','m').replace(' h ','h ')}</b><span>Time</span></div><div class="stat"><b>${setCount(l)}</b><span>Sets</span></div><div class="stat"><b>${fmtVol(logVol(l))}</b><span>${S.unit} lifted</span></div></div>
   ${s.nb.length?`<label class="l" style="margin-top:0">Badges unlocked</label><div class="nbs">${s.nb.map(([id,n,d,i])=>`<div class="badge on"><span class="hex">${ic(i,'')}</span><b>${n}</b><em>${esc(d)}</em></div>`).join('')}</div>`:''}
   ${s.prs.length?`<label class="l">New personal records</label><div class="prs">${s.prs.map(p=>`<div>${pic(p.n)}<b>${esc(p.n)}</b><span>${esc(p.label||Math.round(p.v)+' '+S.unit)}</span></div>`).join('')}</div>`:''}
-  <div class="sheet-f"><button class="btn pri" data-a="close">Done</button></div>`}
+  <div class="sheet-f"><button class="btn ghost" data-a="editlog" data-id="${esc(l.id)}">${ic('edit')}Edit</button><button class="btn pri" data-a="close">Done</button></div>`}
  if(s.type==='onboard'||s.type==='profile')return onboardSheet(s);
  if(s.type==='weight')return weightSheet();
  if(s.type==='newkey')return`<h3>Key for ${esc(s.name)}</h3><p class="muted" style="margin:-4px 0 14px">This is the only time you will see this key. Copy it now and send it to ${esc(s.name)}.</p><div class="bigkey">${esc(s.key)}</div><div class="pc-f" style="margin-top:14px;flex-wrap:wrap"><button class="btn" data-a="copykey">Copy key</button><button class="btn pri" data-a="copyinvite">Copy invite message</button></div><div class="sheet-f"><button class="btn ghost" data-a="close">Done</button></div>`;
@@ -2069,7 +2070,7 @@ document.addEventListener('click',ev=>{
  case'resume':ui.tab='train';ui.exd=null;ui.le=null;break;
  case'pastday':openLogEditor(null,b.dataset.d);break;
  case'newlog':openLogEditor(null);break;
- case'editlog':openLogEditor(LOGS.find(x=>x.id===b.dataset.id));break;
+ case'editlog':if(ui.sheet)closeSheet();openLogEditor(LOGS.find(x=>x.id===b.dataset.id));break;
  case'leclose':ui.le=null;ui.restoreY=ui.backY||0;break;
  case'lesave':return saveLogEdit();
  case'lermex':ui.le.ex.splice(i,1);break;
