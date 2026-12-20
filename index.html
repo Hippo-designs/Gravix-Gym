@@ -348,6 +348,13 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .bodytog button.on{background:var(--ink);color:var(--bg)}
 .mmap{width:220px;max-width:70%;margin:8px auto 0}.mmap .bodies{max-width:none;gap:8px}.heads{margin-top:14px}.heads .mbar span{min-width:150px}
 .ex-h .tgt{display:block;font-style:normal;color:var(--acc2);font-size:.8rem;margin-top:2px}
+.pill.rest.now::after{display:none}
+.pill.rest{background:repeating-linear-gradient(135deg,#262626 0 6px,#2c2c2c 6px 12px);color:var(--dim)}
+.pill em{font-style:normal;font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin-top:2px}
+.rdays .chip{flex:1;min-width:0;padding-left:0;padding-right:0;justify-content:center}
+.restc{display:flex;align-items:center;gap:14px;margin-bottom:12px}.restc .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:var(--s3)}.restc .fl svg{width:24px;height:24px}
+.restc .t b{display:block;font:800 1.2rem/1.15 var(--display)}.restc .t span{display:block;font-size:.88rem;color:var(--dim);margin-top:2px}
+.next.dim{opacity:.85}
 .dstreak{display:flex;align-items:center;gap:14px}
 .dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
 .dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
@@ -1424,11 +1431,17 @@ const BCATS=['Consistency','Strength','Volume','Cardio','Variety','Body'];
 let G=null,Gkey='';
 const dnum=d=>{const x=new Date(d);return Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5)};
 const restAllow=goal=>goal>=7?1:Math.max(2,Math.ceil(7/goal));
-function dayStreakCard(g){const d=g.day,n=d.days,since=d.since,left=n?d.allow-since:0;
- const msg=!n?(d.since==null?'Finish a workout to start your streak.':'Train today to start a new one.'):since===0?'Trained today. Rest days won\'t break it.':left>0?`Rest day, streak safe. You can rest ${left} more day${left===1?'':'s'} in a row.`:left===0?'Rest day, streak safe. Train tomorrow to keep it going.':'Train today or your streak ends tonight.';
+const restDays=()=>Array.isArray(S.restDays)?S.restDays:[];
+const isRestDn=dn=>restDays().includes((dn+4)%7);
+/* scheduled rest days in between don't count as missed days */
+const missedBetween=(a,b)=>{let m=0;for(let x=a+1;x<b;x++)if(!isRestDn(x))m++;return m};
+const allowFor=goal=>{const r=restAllow(goal),k=restDays().length;return k?Math.max(1,r-k):r};
+function restCard(){const rd=restDays(),ord=[1,2,3,4,5,6,0];return`<section class="card"><p class="muted sm" style="margin:0 0 12px">Pick the days you plan to rest. They show on your week and never count against your streak.</p><div class="days rdays">${ord.map(d=>`<button class="chip ${rd.includes(d)?'on':''}" data-a="restday" data-d="${d}" aria-pressed="${rd.includes(d)}">${DN[d].slice(0,3)}</button>`).join('')}</div></section>`}
+function dayStreakCard(g){const d=g.day,n=d.days,since=d.since,left=n?d.allow-d.missed:0;
+ const msg=!n?(d.since==null?'Finish a workout to start your streak.':'Train today to start a new one.'):since===0?'Trained today. Rest days won\'t break it.':d.restToday?'Planned rest day. Your streak is safe, recover well.':left>0?`Rest day, streak safe. You can rest ${left} more day${left===1?'':'s'} in a row.`:left===0?'Rest day, streak safe. Train tomorrow to keep it going.':'Train today or your streak ends tonight.';
  return`<section class="card dstreak ${n?'':'off'} ${n&&left<0?'warn':''}"><span class="fl">${ic('flame')}</span><div class="t"><b>${n?`${n}-day streak`:'No streak yet'}</b><span>${msg}</span></div><div class="bst"><b>${d.best}</b><span>best</span></div></section>`}
 function game(){
- const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+new Date().toDateString()+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
+ const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+new Date().toDateString()+'|'+restDays().join('')+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
  if(G&&Gkey===key)return G;
  const goal=S.goal||3,best={},per={},weeks={},goalLog={},badges={},musW={};
  let xp=0,prs=0,sets=0,volT=0,timeT=0,n=0,cMin=0,cDist=0,wuN=0,prevD=0;const tried=new Set(),days={},lb=S.unit==='lb',bwv=(bwNow()||{}).w||0;
@@ -1463,10 +1476,10 @@ function game(){
  let run=0,bestRun=0;
  if(LOGS.length){const cur=weekStart().getTime();for(let w=weekStart(new Date(LOGS[0].date));w.getTime()<=cur;w.setDate(w.getDate()+7)){const k=w.getTime();if((weeks[k]||0)>=goal){run++;bestRun=Math.max(bestRun,run);const l=LOGS.find(x=>x.id===goalLog[k]);if(l)for(const [id,v] of [['s3',3],['s8',8],['s26',26],['s52',52]])if(run>=v)unlock(id,l)}else if(k!==cur)run=0}}
  /* day streak: rest days are fine as long as you don't skip too many in a row */
- const RA=restAllow(goal);let dStart=null,dPrev=null,dBest=0;
- for(const l of LOGS){const dn=dnum(l.date);if(dPrev!=null&&dn<=dPrev)continue;if(dPrev==null||dn-dPrev-1>RA)dStart=dn;dPrev=dn;const len=dn-dStart+1;if(len>dBest)dBest=len;for(const [id,v] of [['d7',7],['d30',30],['d100',100],['d365',365]])if(len>=v)unlock(id,l)}
- const dToday=dnum(new Date()),dAlive=dPrev!=null&&dToday-dPrev-1<=RA,dayStreak=dAlive?dToday-dStart+1:0;
- const dayInfo={days:dayStreak,best:Math.max(dBest,dayStreak),since:dPrev==null?null:dToday-dPrev,allow:RA};
+ const RA=allowFor(goal);let dStart=null,dPrev=null,dBest=0;
+ for(const l of LOGS){const dn=dnum(l.date);if(dPrev!=null&&dn<=dPrev)continue;if(dPrev==null||missedBetween(dPrev,dn)>RA)dStart=dn;dPrev=dn;const len=dn-dStart+1;if(len>dBest)dBest=len;for(const [id,v] of [['d7',7],['d30',30],['d100',100],['d365',365]])if(len>=v)unlock(id,l)}
+ const dToday=dnum(new Date()),dAlive=dPrev!=null&&missedBetween(dPrev,dToday)<=RA,dayStreak=dAlive?dToday-dStart+1:0;
+ const dayInfo={days:dayStreak,best:Math.max(dBest,dayStreak),since:dPrev==null?null:dToday-dPrev,missed:dPrev==null?0:missedBetween(dPrev,dToday+1),allow:RA,restToday:isRestDn(dToday)};
  /* body and muscle badges */
  {const bws=S.bw||[],at=d=>({at:d,log:''});if(bws.length>=10&&!badges.bw10)badges.bw10=at(bws[9].d);const gw=S.profile&&S.profile.gw;if(gw&&bws.length){const up=gw>bws[0].w,hit=bws.find(x=>up?x.w>=gw:x.w<=gw);if(hit&&!badges.goalw)badges.goalw=at(hit.d)}
   const mr=muscleRanks(),ts=MUSCLES.map(m=>mr[m].tier),today=dstr(new Date());if(ts.some(t=>t>=3))badges.mgold=at(today);if(ts.every(t=>t>=2))badges.mall=at(today);if(ts.some(t=>t>=6))badges.mtitan=at(today)}
@@ -1500,23 +1513,25 @@ function vTrain(){
  if(S.live)return vLive();
  const now=new Date(),today=now.getDay(),g=game(),goal=S.goal||3,ws=weekStart();
  const trained=new Set(LOGS.map(l=>dkey(l.date)));
- const pills=ORDER.map((d,k)=>{const x=new Date(ws);x.setDate(ws.getDate()+k);const past=x<=now,on=trained.has(dkey(x)),isNow=dkey(x)===dkey(now),tag=canEdit()&&past?'button':'div';
-  return`<${tag} class="pill ${on?'on':''} ${isNow?'now':''}" ${tag==='button'?`data-a="pastday" data-d="${dstr(x)}" aria-label="Log a workout on ${DN[d]} ${x.getDate()}"`:`aria-label="${DN[d]} ${x.getDate()}${on?', trained':''}"`}><span>${DN[d].slice(0,3)}</span><b>${x.getDate()}</b></${tag}>`}).join('');
+ const pills=ORDER.map((d,k)=>{const x=new Date(ws);x.setDate(ws.getDate()+k);const past=x<=now,on=trained.has(dkey(x)),isNow=dkey(x)===dkey(now),rest=!on&&restDays().includes(d),tag=canEdit()&&past?'button':'div';
+  return`<${tag} class="pill ${on?'on':''} ${isNow?'now':''} ${rest?'rest':''}" ${tag==='button'?`data-a="pastday" data-d="${dstr(x)}" aria-label="Log a workout on ${DN[d]} ${x.getDate()}"`:`aria-label="${DN[d]} ${x.getDate()}${on?', trained':rest?', rest day':''}"`}><span>${DN[d].slice(0,3)}</span><b>${x.getDate()}</b>${rest?'<em>Rest</em>':''}</${tag}>`}).join('');
  const wl=LOGS.filter(l=>new Date(l.date)>=ws),doneN=new Set(wl.map(l=>l.name));
  const next=S.plans.find(p=>p.days.includes(today)&&!doneN.has(p.name))||S.plans.find(p=>!doneN.has(p.name)&&p.ex.length);
- const isToday=next&&next.days.includes(today);
+ const isToday=next&&next.days.includes(today),restNow=restDays().includes(today)&&!isToday&&!trained.has(dkey(now));
  const first=LOGS.length?weekStart(new Date(LOGS[0].date)):ws,wn=Math.round((ws-first)/6048e5)+1;
  const pname=S.plans.length?(()=>{const s=S.plans.map(p=>p.name).join('/');return s.length>38?'My training split':s+' Split'})():'No plans yet';
  const left=Math.max(0,goal-g.weekCount);
  const ms=p=>[...new Set(p.ex.map(muscle))];
  return`${header('Gravix','',`<button class="iconbtn" data-a="tab" data-t="history" aria-label="Workout history">${ic('cal')}</button><button class="iconbtn" data-a="edit" data-id="" aria-label="New plan">${ic('plus')}</button><button class="iconbtn" data-a="tab" data-t="plans" aria-label="Your plans">${ic('dots')}</button>`,`<div class="pills" aria-label="This week">${pills}</div>`)}
- ${next?`<section class="next"><i class="mark" aria-hidden="true"></i><span class="tag">${isToday?'Today':'Up next'}</span><h3>${esc(next.name)}</h3><p>${next.ex.length} exercises for ${esc(ms(next).slice(0,4).join(', '))}${ms(next).length>4?' and more':''}</p><button class="btn acc wide" data-a="start" data-id="${next.id}">${ic('play')}Start workout<em class="xpchip" style="background:#fff;color:var(--acc)">+XP</em></button></section>`
+ ${restNow?`<section class="card restc"><span class="fl">${ic('moon')}</span><div class="t"><b>Rest day</b><span>Recovery is when muscles grow. Your streak is safe today.</span></div></section>`:''}
+ ${next?`<section class="next ${restNow?'dim':''}"><i class="mark" aria-hidden="true"></i><span class="tag">${restNow?'Train anyway':isToday?'Today':'Up next'}</span><h3>${esc(next.name)}</h3><p>${next.ex.length} exercises for ${esc(ms(next).slice(0,4).join(', '))}${ms(next).length>4?' and more':''}</p><button class="btn acc wide" data-a="start" data-id="${next.id}">${ic('play')}Start workout<em class="xpchip" style="background:#fff;color:var(--acc)">+XP</em></button></section>`
  :`<section class="next"><i class="mark" aria-hidden="true"></i><span class="tag">${S.plans.length?'Week complete':'Get started'}</span><h3>${S.plans.length?'All done':'Build your plan'}</h3><p>${S.plans.length?'You have done every workout in your program this week. Extra sessions still earn XP.':'Build your own split with the exercises and machines you use.'}</p><button class="btn ${S.plans.length?'ghost':'acc'} wide" data-a="${S.plans.length?'quick':'edit'}" data-id="">${ic('plus')}${S.plans.length?'Start an extra workout':'Build a plan'}</button></section>`}
  <h2>Active Program ${S.plans.length?`<button class="hlink" data-a="tab" data-t="history">Week ${wn}</button>`:''}</h2>
  ${S.plans.length?`<section class="prog-card ${ui.progClosed?'closed':''}"><button class="prog-h" data-a="togprog" aria-expanded="${!ui.progClosed}"><span class="pic red lg" aria-hidden="true"><svg viewBox="0 0 64 64">${ART.dumbbell}</svg></span><div class="t"><b>${esc(pname).replace(/\//g,'/<wbr>')}</b><span>${S.plans.length} workout${S.plans.length===1?'':'s'}</span></div><span class="chev">${ic('cup')}</span></button>
  ${S.plans.map((p,k)=>{const done=doneN.has(p.name);return`<button class="prow ${done?'done':''}" data-a="plansheet" data-id="${p.id}"><div class="t"><span class="dayn">Day ${k+1}${p.days.length?', '+ORDER.filter(d=>p.days.includes(d)).map(d=>DN[d]).join(' '):''}</span><b>${esc(p.name)}</b><span class="ex">${esc(p.ex.join(', '))||'No exercises yet'}</span><div class="tags">${ms(p).map(m=>`<i>${esc(m)}</i>`).join('')}</div></div><span class="cbx" role="img" aria-label="${done?'Done this week':'Not done yet'}">${ic('check','')}</span></button>`}).join('')}</section>`
  :emptyBox('plans','Your program is empty','Each plan you build shows here, with a tick once it is done each week.',`<button class="btn pri" data-a="edit" data-id="">${ic('plus')}Build a plan</button>`)}
  <h2>Gym Streak</h2>${dayStreakCard(g)}
+ <h2>Rest Days</h2>${restCard()}
  <h2>Weekly Goal</h2>
  <section class="card goalc">${ring(g.weekCount,goal)}<div class="t"><b>${g.weekCount} of ${goal} workouts</b><span>${left?`${left} more this week to earn <strong>+${XP.goal} XP</strong>`:`Goal hit this week. Nice work.`}</span>${g.streak?`<div class="streak">${ic('flame')}<b>${g.streak}</b> week streak</div>`:`<div class="streak off">${ic('flame')}Hit your goal to start a streak</div>`}</div></section>
  ${canEdit()&&!cloud?'<p class="muted sm" style="margin-top:12px;text-align:center">Tap a past day at the top to log a workout you missed.</p>':''}`;
@@ -1603,6 +1618,7 @@ function vMore(){
   ${row('progress','Stats and muscle map','Charts, records and every exercise','data-a="tab" data-t="dash"')}
  </div>
  <h2>Weekly Goal</h2><div class="card"><p class="muted sm" style="margin-bottom:12px">Workouts a week. Hitting it earns ${XP.goal} XP and keeps your streak going.</p><div class="days">${[1,2,3,4,5,6,7].map(v=>`<button class="chip ${(S.goal||3)===v?'on':''}" data-a="setgoal" data-v="${v}">${v}</button>`).join('')}</div></div>
+ <h2>Rest Days</h2>${restCard()}
  <h2>App</h2><div class="list">
   ${row('gear','Settings','Rest timer, units, backups','data-a="settings"')}
   ${!cloud?row('repeat','Sync now','','data-a="syncnow"'):''}
@@ -2139,6 +2155,7 @@ document.addEventListener('click',ev=>{
  case'lermset':ui.le.ex[i].sets.splice(j,1);if(!ui.le.ex[i].sets.length)ui.le.ex.splice(i,1);break;
  case'leaddset':{const s=ui.le.ex[i].sets,l=s[s.length-1]||{};s.push(isCardio(ui.le.ex[i].n)?{t:l.t||'',d:l.d||''}:{kg:l.kg||'',r:l.r||''});break}
  case'ledel':{const id=ui.le.id;return confirmBox('Delete this workout?','It will be removed from History, your stats and your XP.','Delete',()=>{delLog(id);ui.le=null;ui.restoreY=ui.backY||0;draw();toast('Workout deleted')})}
+ case'restday':{const d=+b.dataset.d,r=restDays().filter(x=>x!==d);if(r.length===restDays().length)r.push(d);S.restDays=r.sort();save();break}
  case'setgoal':S.goal=+b.dataset.v;save();toast(`Weekly goal set to ${S.goal}`);break;
  case'pfc':{const p=ui.sheet.p,k=b.dataset.k,v=b.dataset.v;p[k]=k==='days'?+v:v;if(k==='hunit'){if(v==='ft'&&num(p.h)){const t=num(p.h)/2.54;p.ft=String(Math.floor(t/12));p.inch=String(Math.round(t-Math.floor(t/12)*12))}if(v==='cm'&&num(p.ft))p.h=String(Math.round((num(p.ft)*12+num(p.inch))*2.54))}return drawSheet()}
  case'pfnext':{const s=ui.sheet,e=checkStep(s.step,s.p);if(e){$('#pferr').textContent=e;return}if(s.step<2){s.step++;return drawSheet(true)}saveProfile(s.p,true);s.step=3;draw();return drawSheet(true)}
