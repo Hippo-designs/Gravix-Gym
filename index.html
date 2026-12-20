@@ -347,6 +347,7 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .bodytog button{border:0;background:none;color:var(--dim);font:600 .8rem var(--body,inherit);padding:6px 14px;border-radius:999px;cursor:pointer}
 .bodytog button.on{background:var(--ink);color:var(--bg)}
 .mmap{width:220px;max-width:70%;margin:8px auto 0}.mmap .bodies{max-width:none;gap:8px}.heads{margin-top:14px}.heads .mbar span{min-width:150px}
+.ex-h .tgt{display:block;font-style:normal;color:var(--acc2);font-size:.8rem;margin-top:2px}
 .dstreak{display:flex;align-items:center;gap:14px}
 .dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
 .dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
@@ -845,7 +846,7 @@ const LKEY='gymlog',AKEY='gravix-key';
 let tomb=[],acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:''},syncT=null,syncing=null,syncAgain=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 function normalise(){
- S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[]}));
+ S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[],...(Array.isArray(p.g)?{g:p.g}:{}),...(p.tg&&typeof p.tg==='object'?{tg:p.tg}:{})}));
  S.custom=S.custom||{};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
 const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
@@ -1032,7 +1033,7 @@ function vLive(){
  const L=S.live,all=L.ex.flatMap(e=>e.sets),done=all.filter(s=>s.ok).length;
  const lv=L.ex.reduce((t,e)=>t+vol(e.sets.filter(s=>s.ok)),0);
  return`<div class="livebar"><div class="r"><h1>${esc(L.name)}</h1><button class="btn pri sm" data-a="finish">Finish</button></div><div class="lstats"><div><span>Duration</span><b id="elapsed">${clock(Date.now()-L.start)}</b></div><div><span>Volume</span><b id="lv-vol">${fmtVol(lv)} ${S.unit}</b></div><div><span>Sets</span><b id="lv-sets">${done} of ${all.length}</b></div></div><div class="prog" id="lv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${done}"><i style="width:${all.length?done/all.length*100:0}%"></i></div></div>
- <div class="stack">${L.ex.map((e,i)=>{const g=e.g,first=g&&!(i>0&&L.ex[i-1].g===g),last=g&&!(i<L.ex.length-1&&L.ex[i+1].g===g),cnt=g?L.ex.filter(x=>x.g===g).length:0;return`${first?`<div class="sslabel">${ic('link')}${cnt>2?`Circuit of ${cnt}`:'Superset'}<span>Rest after the last exercise of each round</span></div>`:''}<section class="card ex ${g?'ss':''} ${first?'ssf':''} ${last?'ssl':''}"><div class="ex-h">${pic(e.n)}<button class="t exn" data-a="exd" data-n="${esc(e.n)}"><b>${esc(e.n)}</b><span>${esc(muscle(e.n))}</span></button><button class="iconbtn" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(e.n)}">${ic('dots')}</button></div>
+ <div class="stack">${L.ex.map((e,i)=>{const g=e.g,first=g&&!(i>0&&L.ex[i-1].g===g),last=g&&!(i<L.ex.length-1&&L.ex[i+1].g===g),cnt=g?L.ex.filter(x=>x.g===g).length:0;return`${first?`<div class="sslabel">${ic('link')}${cnt>2?`Circuit of ${cnt}`:'Superset'}<span>Rest after the last exercise of each round</span></div>`:''}<section class="card ex ${g?'ss':''} ${first?'ssf':''} ${last?'ssl':''}"><div class="ex-h">${pic(e.n)}<button class="t exn" data-a="exd" data-n="${esc(e.n)}"><b>${esc(e.n)}</b><span>${esc(muscle(e.n))}${e.tg?`<em class="tgt">${e.tg.r?`${e.tg.s||e.sets.length} × ${esc(e.tg.r)}`:''}${e.tg.rest?`${e.tg.r?', ':''}${e.tg.rest>=60?fmt(e.tg.rest/60)+' min':e.tg.rest+' s'} rest`:''}</em>`:''}</span></button><button class="iconbtn" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(e.n)}">${ic('dots')}</button></div>
   ${(()=>{const c=isCardio(e.n),[f1,f2]=c?['t','d']:['kg','r'],[l1,l2]=c?['min',dU()]:[S.unit,'Reps'];return`<div class="grid gh"><span>${c?'Round':'Set'}</span><span>Previous</span><span>${l1}</span><span>${l2}</span><span></span></div>
   ${e.sets.map((s,j)=>{const p=prevFor(e.n,e.sets,j);return`<div class="grid sr ${s.ok?'ok':''} ${s.w?'wu':''}"><span class="n">${setLabel(e.sets,j)}</span><button class="pv" data-a="prev" data-i="${i}" data-j="${j}" ${p?'':'disabled'} aria-label="Copy previous">${p?esc(c?fmt(num(p.t))+'m'+(num(p.d)?' '+fmt(num(p.d)):''):fmt(num(p.kg))+' × '+p.r):'–'}</button><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" aria-label="${c?'Round '+(j+1)+' minutes':'Set '+(j+1)+' weight'}" placeholder="${p?esc(num(p[f1])||0):'0'}" value="${esc(s[f1]??'')}" data-f="${f1}" data-i="${i}" data-j="${j}"><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" aria-label="${c?'Round '+(j+1)+' distance':'Set '+(j+1)+' reps'}" placeholder="${p?esc(num(p[f2])||0):'0'}" value="${esc(s[f2]??'')}" data-f="${f2}" data-i="${i}" data-j="${j}"><button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-label="${c?'Round':'Set'} ${j+1} done" aria-pressed="${!!s.ok}">${ic('check','')}</button></div>`}).join('')}`})()}
   <div class="ex-f"><button class="btn sm" data-a="addset" data-i="${i}">${ic('plus')}Add ${isCardio(e.n)?'round':'set'}</button>${e.sets.length>1?`<button class="btn sm ghost" data-a="delset" data-i="${i}">Remove last</button>`:''}</div></section>`}).join('')}</div>
@@ -2009,10 +2010,10 @@ function setLabel(sets,j){const s=sets[j];return s.w?'W':String(sets.slice(0,j+1
 function normGroups(list){const seen=new Set();let a=0;while(a<list.length){const g=list[a].g;if(!g){a++;continue}let b=a;while(b+1<list.length&&list[b+1].g===g)b++;if(seen.has(g)||b===a)for(let x=a;x<=b;x++)delete list[x].g;seen.add(g);a=b+1}}
 function liveOrder(){const L=S.live,o=[];let a=0;while(a<L.ex.length){const g=L.ex[a].g;let b=a;if(g)while(b+1<L.ex.length&&L.ex[b+1].g===g)b++;const mx=Math.max(...L.ex.slice(a,b+1).map(e=>e.sets.length));for(let k=0;k<mx;k++)for(let x=a;x<=b;x++)if(k<L.ex[x].sets.length)o.push([x,k]);a=b+1}return o}
 const blankSet=n=>isCardio(n)?{t:'',d:'',ok:false}:{kg:'',r:'',ok:false};
-function newEx(n){const p=lastSets(n),c=isCardio(n),k=c?Math.max(1,Math.min(p.length,4)):Math.max(3,Math.min(p.length,6));return{n,sets:Array.from({length:k},()=>blankSet(n))}}
+function newEx(n,tg){const p=lastSets(n),c=isCardio(n),k=tg&&tg.s?tg.s:c?Math.max(1,Math.min(p.length,4)):Math.max(3,Math.min(p.length,6));return{n,sets:Array.from({length:k},()=>blankSet(n)),...(tg?{tg}:{})}}
 function edNorm(){const e=ui.ed;e.g=Array.from({length:e.ex.length},(_,k)=>e.g[k]||null);const l=e.g.map(g=>g?{g}:{});normGroups(l);e.g=l.map(x=>x.g||null)}
 function startPlan(p){
- const go=()=>{S.live={name:p?p.name:'Workout',plan:p?p.id:null,start:Date.now(),ex:p?p.ex.map((n,k)=>{const e=newEx(n);if(p.g&&p.g[k])e.g=p.g[k];return e}):[]};normGroups(S.live.ex);save(true);ui.tab='train';ui.ed=null;draw()};
+ const go=()=>{S.live={name:p?p.name:'Workout',plan:p?p.id:null,start:Date.now(),ex:p?p.ex.map((n,k)=>{const e=newEx(n,p.tg&&p.tg[n]);if(p.g&&p.g[k])e.g=p.g[k];return e}):[]};normGroups(S.live.ex);save(true);ui.tab='train';ui.ed=null;draw()};
  if(S.live)return confirmBox('Replace current workout?',`You already have ${S.live.name} in progress. Starting a new one discards it.`,'Discard and start',()=>{stopRest();go()});
  go();
 }
@@ -2057,7 +2058,7 @@ document.addEventListener('click',ev=>{
   if(!s.ok){const p=prevFor(e.n,e.sets,j);
    if(c){if((s.t??'')===''&&p)s.t=String(num(p.t));if((s.d??'')===''&&p&&num(p.d))s.d=String(num(p.d));if(!(num(s.t)>0)){toast('Enter the minutes first');return}}
    else{if((s.kg??'')===''&&p)s.kg=String(num(p.kg));if((s.r??'')===''&&p)s.r=String(p.r);if(!(num(s.r)>0)){toast('Enter your reps first');return}}
-   s.ok=true;buzz(25);wakeAudio();askNotify();if(!c&&S.autoRest!==false&&restAfter(i,j))startRest(i,j,s.w?Math.min(60,S.rest):S.rest)}
+   s.ok=true;buzz(25);wakeAudio();askNotify();if(!c&&S.autoRest!==false&&restAfter(i,j)){const rt=(e.tg&&e.tg.rest)||S.rest;startRest(i,j,s.w?Math.min(60,rt):rt)}}
   else s.ok=false;
   save();updateSetRow(i,j);return}
  case'prev':{const p=prevFor(L.ex[i].n,L.ex[i].sets,j),s=L.ex[i].sets[j];if(p){if(isCardio(L.ex[i].n)){s.t=String(num(p.t));s.d=num(p.d)?String(num(p.d)):''}else{s.kg=String(num(p.kg));s.r=String(p.r)}save();updateSetRow(i,j)}return}
@@ -2083,7 +2084,7 @@ document.addEventListener('click',ev=>{
  case'rmed':ui.ed.ex.splice(+b.dataset.k,1);ui.ed.g.splice(+b.dataset.k,1);edNorm();break;
  case'edlink':{edNorm();const k=+b.dataset.k,g=ui.ed.g;if(g[k]&&g[k]===g[k+1]){g[k+1]=null;}else{const id=g[k]||g[k+1]||'g'+uid(),old=g[k+1];for(let x=0;x<g.length;x++)if(old&&g[x]===old)g[x]=id;g[k]=id;g[k+1]=id}edNorm();break}
  case'saveplan':{const e=ui.ed;e.name=$('#pname').value.trim();if(!e.name){toast('Give your plan a name');$('#pname').focus();return}if(!e.ex.length){toast('Add at least one exercise');return}
-  edNorm();const p={id:e.id||'p'+uid(),name:e.name,ex:e.ex,days:e.days,...(e.g.some(Boolean)?{g:e.g.slice(0,e.ex.length)}:{})};const k=S.plans.findIndex(x=>x.id===e.id);if(k>=0)S.plans[k]=p;else S.plans.push(p);ui.ed=null;save();toast('Plan saved');break}
+  edNorm();const old=S.plans.find(x=>x.id===e.id);const p={id:e.id||'p'+uid(),name:e.name,ex:e.ex,days:e.days,...(old&&old.tg?{tg:old.tg}:{}),...(e.g.some(Boolean)?{g:e.g.slice(0,e.ex.length)}:{})};const k=S.plans.findIndex(x=>x.id===e.id);if(k>=0)S.plans[k]=p;else S.plans.push(p);ui.ed=null;save();toast('Plan saved');break}
  case'delplan':{const p=S.plans.find(p=>p.id===b.dataset.id);return confirmBox(`Delete ${p.name}?`,'Your past workouts stay in History.','Delete plan',()=>{S.plans=S.plans.filter(x=>x!==p);save();draw()})}
  case'ready':{const n=b.dataset.t;if(S.plans.some(p=>p.name===n)){toast(`${n} is already in your plans`);return}S.plans.push({id:'p'+uid(),name:n,ex:[...READY[n].ex],days:[]});save();toast(`${n} added. Tap Edit to set its days.`);break}
  /* picker */
@@ -2172,7 +2173,17 @@ document.addEventListener('input',ev=>{
 });
 document.addEventListener('change',async ev=>{
  const t=ev.target;if(t.id!=='imp'||!t.files[0])return;
- try{const d=JSON.parse(await t.files[0].text());if(!Array.isArray(d.plans)||!Array.isArray(d.logs))throw 0;
+ try{const d=JSON.parse(await t.files[0].text());t.value='';
+  if(d.gravixImport&&Array.isArray(d.logs)){const have=new Set(LOGS.map(l=>l.id)),add=d.logs.filter(l=>l&&l.id&&!have.has(l.id)),pl=Array.isArray(d.plans)?d.plans:[];
+   return confirmBox(`Import from ${d.source||"another app"}?`,`Adds ${add.length} workout${add.length===1?'':'s'} and ${pl.length} plan${pl.length===1?'':'s'}. Nothing you already have is changed or removed.`,'Import',()=>{
+    for(const [n,m] of Object.entries(d.custom||{}))if(!(n in allEx()))S.custom[n]=m;
+    LOGS.push(...add.map(l=>({...l,edited:Date.now()})));LOGS.sort((a,b)=>new Date(a.date)-new Date(b.date));
+    for(const p of pl){const k=S.plans.findIndex(x=>x.id===p.id);if(k>=0)S.plans[k]=p;else S.plans.push(p)}
+    if(d.profile&&!S.profile)S.profile=d.profile;
+    if(Array.isArray(d.bw)){const b=S.bw||[];for(const x of d.bw)if(!b.some(y=>y.d===x.d))b.push(S.unit==='lb'?{d:x.d,w:Math.round(x.w*2.20462*10)/10}:x);b.sort((a,c)=>a.d.localeCompare(c.d));S.bw=b}
+    if(d.goal)S.goal=d.goal;
+    normalise();S.updated=Date.now();writeLocal();syncSoon(100);draw();toast(`Imported ${add.length} workouts and ${pl.length} plans`)})}
+  if(!Array.isArray(d.plans)||!Array.isArray(d.logs))throw 0;
   confirmBox('Replace all your data?',`The backup has ${d.logs.length} workouts and ${d.plans.length} plans. Your current data will be replaced on all your devices.`,'Replace',()=>{const{logs,deleted,acct:a,base,synced,name,admin,...rest}=d;const keep=logs.map(l=>({...l,id:l.id||'log-'+uid()})),ids=new Set(keep.map(l=>l.id));tomb=[...new Set([...tomb,...LOGS.map(l=>l.id)])].filter(i=>!ids.has(i));S=Object.assign(defaults(),rest);LOGS=keep;normalise();S.updated=Date.now();writeLocal();syncSoon(100);draw();toast('Backup imported')})}
  catch(e){toast('That file is not a GRAVIX backup')}
 });
