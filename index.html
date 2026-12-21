@@ -1890,9 +1890,16 @@ const SUPPS=[
  ['ABE Pre-Workout','Applied Nutrition','1 scoop',10.5,1,0,0,0,200,250],
  ['Creatine Monohydrate','Applied Nutrition','1 serving',3,0,0,0,0,0,250],
  ['Creatine monohydrate','','1 teaspoon',5,0,0,0,0,0,250],
+ ['Body Fuel electrolyte water','Applied Nutrition','1 bottle',500,5,0,0,0,0,0,0,'665 mg electrolytes'],
+ ['Hydration+ electrolytes','Applied Nutrition','1 stick',8,10,1.2,1.4,0,0,500,153],
+ ['Endurance Hydration tablet','Applied Nutrition','1 tablet',4,6,0,1.5,0,0,500],
+ ['Impact Hydrate','Myprotein','1 scoop',6.8,14,0,3.5,0,0,500,257],
+ ['Hydrate sachet','Myprotein','1 sachet',5.5,14,0,3.5,0,0,500,169],
+ ['THE Electro','Myprotein','1 serving',10.1,8,0,2,0,0,500,650],
+ ['Essential Electrolyte powder','Myprotein','1/6 tsp',0.8,0,0,0,0,0,500,210],
  ['Espresso','','1 shot',30,3,0.1,0,0.1,63,0],
  ['Caffeine tablet','','1 tablet',0.5,0,0,0,0,200,0]
-].map(([n,b,s,sg,k,p,c,f,cf,mx])=>({id:'s'+b+n,n,b,s,sg,k:k/sg*100,p:p/sg*100,c:c/sg*100,f:f/sg*100,cf:cf/sg*100,sup:n==='Espresso'?0:1,ml:n==='Espresso',mx}));
+].map(([n,b,s,sg,k,p,c,f,cf,mx,na,note])=>({id:'s'+b+n,n,b,s,sg,k:k/sg*100,p:p/sg*100,c:c/sg*100,f:f/sg*100,cf:cf/sg*100,sup:n==='Espresso'||/water/.test(n)?0:1,ml:n==='Espresso'||/water/.test(n),mx,...(na?{na:na/sg*100}:{}),...(note?{note}:{}),...(/electro|hydra/i.test(n)?{el:1}:{})}));
 const MIXES=[['water','Water',0,0,0,0],['semi','Semi-skimmed milk',47,3.5,4.8,1.7],['whole','Whole milk',64,3.3,4.7,3.6],['skim','Skimmed milk',35,3.5,5,0.1],['oat','Oat drink',45,1,6.6,1.5]];
 const MEALS=['Breakfast','Lunch','Dinner','Snacks'];
 const ACTS=[['sed','Mostly sitting','Desk job, little walking',1.2],['light','Lightly active','On your feet some of the day, or train 1 to 3 times a week',1.375],['mod','Active','Train 3 to 5 times a week',1.55],['very','Very active','Train hard 6 or 7 times a week, or a physical job',1.725],['extra','Athlete','Twice-a-day training or heavy manual work',1.9]];
@@ -1962,7 +1969,7 @@ function foodList(){
  if(s.tab==='online')L=s.online||[];else if(s.tab==='mine')L=myFoods();else if(s.tab==='sup')L=SUPPS;else if(s.tab==='recent'&&!q)L=recentFoods();else L=[...myFoods(),...SUPPS,...FOODS];
  if(q&&s.tab!=='online'){const ws=q.split(/\s+/);L=[...recentFoods(),...myFoods(),...SUPPS,...FOODS].filter(f=>{const l=(f.n+' '+(f.b||'')).toLowerCase();return ws.every(w=>l.includes(w))});const seen=new Set();L=L.filter(f=>{const k=(f.n+'|'+(f.b||'')).toLowerCase();if(seen.has(k))return false;seen.add(k);return true});L.sort((a,b)=>(a.n.toLowerCase().startsWith(q)?0:1)-(b.n.toLowerCase().startsWith(q)?0:1)||a.n.length-b.n.length)}
  ui.fl=L.slice(0,80);
- const rows=ui.fl.map((f,i)=>`<button class="pl fpl" data-a="fpick" data-i="${i}"><div class="t"><b>${esc(f.n)}</b><span>${f.b?esc(f.b)+', ':''}${f.s?`${esc(f.s)} (${fmt(f.sg)} ${f.ml?'ml':'g'}), ${fmt(Math.round(f.k*f.sg/100))} kcal${f.sup&&f.p?`, ${fmt(Math.round(f.p*f.sg/10)/10)} g protein`:''}${f.cf?`, ${Math.round(f.cf*f.sg/100)} mg caffeine`:''}`:`${fmt(Math.round(f.k))} kcal per 100 ${f.ml?'ml':'g'}`}</span></div>${ic('plus')}</button>`).join('');
+ const rows=ui.fl.map((f,i)=>`<button class="pl fpl" data-a="fpick" data-i="${i}"><div class="t"><b>${esc(f.n)}</b><span>${f.b?esc(f.b)+', ':''}${f.s?`${esc(f.s)} (${fmt(f.sg)} ${f.ml?'ml':'g'}), ${fmt(Math.round(f.k*f.sg/100))} kcal${f.sup&&f.p?`, ${fmt(Math.round(f.p*f.sg/10)/10)} g protein`:''}${f.cf?`, ${Math.round(f.cf*f.sg/100)} mg caffeine`:''}${f.na?`, ${Math.round(f.na*f.sg/100)} mg sodium`:''}${f.note?', '+f.note:''}`:`${fmt(Math.round(f.k))} kcal per 100 ${f.ml?'ml':'g'}`}</span></div>${ic('plus')}</button>`).join('');
  const online=s.tab==='online'?(s.loading?'<p class="muted" style="padding:16px">Searching…</p>':s.err?`<p class="muted" style="padding:16px">${esc(s.err)}</p>`:!s.online?'<p class="muted" style="padding:16px">Type a food or brand, then tap Search online. Results come from Open Food Facts, a free database of packaged food.</p>':''):'';
  const empty=!rows&&s.tab!=='online'?`<p class="muted" style="padding:16px">${q?`Nothing saved for “${esc(s.q.trim())}”. Try Search online, or create it.`:s.tab==='mine'?'Foods you create appear here.':'Foods you log appear here so you can add them again quickly.'}</p>`:'';
  return online+rows+empty;
@@ -1984,8 +1991,8 @@ function portionSheet(s){
   <label class="l" for="pq">Amount</label><div class="unitrow"><input class="field" id="pq" type="number" inputmode="decimal" step="any" min="0" value="${esc(s.q)}">
   <div class="seg sm">${f.s?`<button class="${u==='s'?'on':''}" data-a="punit" data-v="s">${esc(f.s)}</button>`:''}<button class="${u==='g'?'on':''}" data-a="punit" data-v="g">${f.ml?'ml':'g'}</button></div></div>
   ${f.s&&u==='s'?`<p class="muted sm" style="margin-top:6px">1 × ${esc(f.s)} is ${fmt(f.sg)} ${f.ml?'ml':'g'}</p>`:''}
-  ${f.cf?`<p class="cafe">${ic('bolt')}${fmt(Math.round(f.cf*g/100))} mg caffeine</p>`:''}
-  ${f.sup&&!ed?`<label class="l">Mixed with</label><div class="mixg">${MIXES.map(([k,t])=>`<button class="chip ${(s.mix||'water')===k?'on':''}" data-a="pmix" data-v="${k}">${t}</button>`).join('')}</div>
+  ${f.cf?`<p class="cafe">${ic('bolt')}${fmt(Math.round(f.cf*g/100))} mg caffeine</p>`:''}${f.na?`<p class="cafe">${ic('drop')}${fmt(Math.round(f.na*g/100))} mg sodium</p>`:''}${f.note?`<p class="cafe">${ic('drop')}${esc(f.note)} per ${esc(f.s)}</p>`:''}${f.el&&!ed?`<p class="muted sm" style="margin-top:6px">Adds ${fmt(Math.round(f.ml?g:(f.mx||0)*(u==='s'?q:q/(f.sg||1))))} ml to today's water.</p>`:''}
+  ${f.sup&&!f.el&&!ed?`<label class="l">Mixed with</label><div class="mixg">${MIXES.map(([k,t])=>`<button class="chip ${(s.mix||'water')===k?'on':''}" data-a="pmix" data-v="${k}">${t}</button>`).join('')}</div>
    ${(s.mix||'water')!=='water'?`<div class="unitrow" style="margin-top:8px"><input class="field" id="pmx" type="number" inputmode="numeric" min="0" step="10" value="${esc(s.mml)}" aria-label="Millilitres of milk"><span class="unit">ml</span></div><p class="muted sm" style="margin-top:6px">The milk is added as its own line, so its calories count too.</p>`:''}`:''}
   <label class="l">Meal</label><div class="days mealg">${MEALS.map((m,i)=>`<button class="chip ${s.m===i?'on':''}" data-a="pmeal" data-v="${i}">${m}</button>`).join('')}</div>
   <p class="muted sm" style="margin-top:12px">${f.sup?`Label values for ${esc(f.s)} (${fmt(f.sg)} g): ${fmt(Math.round(f.k*f.sg/100))} kcal, ${fmt(Math.round(f.p*f.sg/10)/10)} g protein, ${fmt(Math.round(f.c*f.sg/10)/10)} g carbs, ${fmt(Math.round(f.f*f.sg/10)/10)} g fat${f.k?'':'. Pre-workout and creatine labels list no meaningful calories'}. Flavours vary slightly. `:''}${fmt(Math.round(f.k))} kcal, ${fmt(f.p)} g protein, ${fmt(f.c)} g carbs, ${fmt(f.f)} g fat per 100 ${f.ml?'ml':'g'}.</p>
@@ -2048,6 +2055,7 @@ function openPortion(f,m,entry){const s={type:'portion',f,m,back:ui.sheet&&ui.sh
 function saveEntry(){const s=ui.sheet,f=s.f,q=+s.q||0,g=s.u==='s'?q*f.sg:q;if(!(g>0))return;
  const d=s.d||fDate(),day=fday(d),e={id:s.eid||'f'+uid(),m:s.m,n:f.n,b:f.b||'',g:Math.round(g*10)/10,k:f.k,p:f.p,c:f.c,f:f.f,u:s.u,q,s:f.s||'',sg:f.sg||0,ml:!!f.ml,...(f.cf?{cf:f.cf}:{}),...(f.sup?{sup:1,mx:f.mx}:{}),...(f.code?{code:f.code}:{})};
  const i=day.e.findIndex(x=>x.id===e.id);if(i>=0)day.e[i]=e;else day.e.push(e);
+ if(i<0&&f.el&&(f.ml||f.mx)){const wml=f.ml?g:(f.mx||0)*q;if(wml>0)day.w=(day.w||0)+Math.round(wml)}
  const mx=MIXES.find(x=>x[0]===s.mix),mml=+s.mml||0;if(i<0&&f.sup&&mx&&mx[0]!=='water'&&mml>0)day.e.push({id:'f'+uid(),m:s.m,n:mx[1],b:'In your '+f.n,g:mml,k:mx[2],p:mx[3],c:mx[4],f:mx[5],u:'g',q:mml,s:'',sg:0,ml:true});
  fdaySet(d,day);save();closeSheet();toast(i>=0?'Updated':`Added to ${MEALS[e.m]}`)}
 
