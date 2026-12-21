@@ -415,6 +415,8 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .mixg{display:flex;flex-wrap:wrap;gap:6px}.mixg .chip{height:36px;padding:0 12px;font-size:.84rem}
 .cafe{display:flex;align-items:center;gap:6px;margin:12px 0 0;font-size:.88rem;color:var(--dim)}.cafe svg{width:16px;height:16px}.cafe.over{color:var(--orange)}
 .unitrow .unit{align-self:center;color:var(--dim);font-weight:600;padding:0 6px}
+.oneoff{display:grid;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.oneoff b{font-weight:700}
+.rdl{display:flex;flex-wrap:wrap;gap:6px}.rdl .chip{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 12px;font-size:.84rem}.rdl .chip button{display:grid;place-items:center;width:22px;height:22px;background:none;color:inherit}.rdl svg{width:14px;height:14px}
 .dstreak{display:flex;align-items:center;gap:14px}
 .dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
 .dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
@@ -918,7 +920,7 @@ let tomb=[],acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 function normalise(){
  S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[],...(Array.isArray(p.g)?{g:p.g}:{}),...(p.tg&&typeof p.tg==='object'?{tg:p.tg}:{})}));
- S.custom=S.custom||{};if(!S.fl||typeof S.fl!=='object')S.fl={};if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
+ S.custom=S.custom||{};if(acct&&acct.admin&&!S.fixRest1){S.fixRest1=1;S.restDates=[...new Set([...(Array.isArray(S.restDates)?S.restDates:[]),'2026-12-19','2026-12-20'])].sort();S.updated=Date.now();setTimeout(()=>{if(ready)save()},1500)}if(!S.fl||typeof S.fl!=='object')S.fl={};if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
 const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
 function writeLocal(){if(cloud)return;try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS,deleted:tomb,acct:acct.id,base:acct.base,synced:acct.synced,name:acct.name,admin:acct.admin}))}catch(e){toast('Could not save on this device')}}
@@ -1497,16 +1499,19 @@ let G=null,Gkey='';
 const dnum=d=>{const x=new Date(d);return Math.round(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())/864e5)};
 const restAllow=goal=>goal>=7?1:Math.max(2,Math.ceil(7/goal));
 const restDays=()=>Array.isArray(S.restDays)?S.restDays:[];
-const isRestDn=dn=>restDays().includes((dn+4)%7);
+const restDates=()=>Array.isArray(S.restDates)?S.restDates:[];
+const isRestDn=dn=>restDays().includes((dn+4)%7)||restDates().includes(new Date(dn*864e5).toISOString().slice(0,10));
 /* scheduled rest days in between don't count as missed days */
 const missedBetween=(a,b)=>{let m=0;for(let x=a+1;x<b;x++)if(!isRestDn(x))m++;return m};
 const allowFor=goal=>{const r=restAllow(goal),k=restDays().length;return k?Math.max(1,r-k):r};
-function restCard(){const rd=restDays(),ord=[1,2,3,4,5,6,0];return`<section class="card"><p class="muted sm" style="margin:0 0 12px">Pick the days you plan to rest. They show on your week and never count against your streak.</p><div class="days rdays">${ord.map(d=>`<button class="chip ${rd.includes(d)?'on':''}" data-a="restday" data-d="${d}" aria-pressed="${rd.includes(d)}">${DN[d].slice(0,3)}</button>`).join('')}</div></section>`}
+function restCard(){const rd=restDays(),ord=[1,2,3,4,5,6,0];return`<section class="card"><p class="muted sm" style="margin:0 0 12px">Pick the days you plan to rest. They show on your week and never count against your streak.</p><div class="days rdays">${ord.map(d=>`<button class="chip ${rd.includes(d)?'on':''}" data-a="restday" data-d="${d}" aria-pressed="${rd.includes(d)}">${DN[d].slice(0,3)}</button>`).join('')}</div><div class="oneoff"><b>One-off rest days</b><span class="muted sm">For a day off outside your usual week, like being ill or away. Up to 14 days back.</span>
+ <div class="unitrow"><input class="field" id="rdate" type="date" max="${dstr(new Date(Date.now()+30*864e5))}" min="${dstr(new Date(Date.now()-14*864e5))}" value="${dstr(new Date())}" aria-label="Rest day date"><button class="btn ghost" data-a="addrestdate">Add</button></div>
+ ${restDates().length?`<div class="rdl">${[...restDates()].sort().reverse().slice(0,12).map(d=>`<span class="chip on">${new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})}<button data-a="rmrestdate" data-d="${d}" aria-label="Remove rest day ${d}">${ic('x')}</button></span>`).join('')}</div>`:''}</div></section>`}
 function dayStreakCard(g){const d=g.day,n=d.days,since=d.since,left=n?d.allow-d.missed:0;
- const msg=!n?(d.since==null?'Finish a workout to start your streak.':'Train today to start a new one.'):since===0?'Trained today. Rest days won\'t break it.':d.restToday?'Planned rest day. Your streak is safe, recover well.':left>0?`Rest day, streak safe. You can rest ${left} more day${left===1?'':'s'} in a row.`:left===0?'Rest day, streak safe. Train tomorrow to keep it going.':'Train today or your streak ends tonight.';
+ const msg=!n?(d.since==null?'Finish a workout to start your streak.':'Train today to start a new one.'):since===0?'Trained today. Rest days won\'t break it.':d.restToday?'Planned rest day. Your streak is safe, recover well.':left>0?`Not trained yet today. Your streak is safe; you can miss ${left} more day${left===1?'':'s'} in a row.`:left===0?'Not trained yet today. Your streak is safe, but train tomorrow at the latest.':'Train today or your streak ends tonight.';
  return`<section class="card dstreak ${n?'':'off'} ${n&&left<0?'warn':''}"><span class="fl">${ic('flame')}</span><div class="t"><b>${n?`${n}-day streak`:'No streak yet'}</b><span>${msg}</span></div><div class="bst"><b>${d.best}</b><span>best</span></div></section>`}
 function game(){
- const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+new Date().toDateString()+'|'+restDays().join('')+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
+ const key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(S.goal||3)+'|'+S.unit+'|'+weekStart().getTime()+'|'+new Date().toDateString()+'|'+restDays().join('')+restDates().join('')+'|'+(S.bw||[]).length+'|'+JSON.stringify(S.profile||{});
  if(G&&Gkey===key)return G;
  const goal=S.goal||3,best={},per={},weeks={},goalLog={},badges={},musW={};
  let xp=0,prs=0,sets=0,volT=0,timeT=0,n=0,cMin=0,cDist=0,wuN=0,prevD=0;const tried=new Set(),days={},lb=S.unit==='lb',bwv=(bwNow()||{}).w||0;
@@ -1578,11 +1583,11 @@ function vTrain(){
  if(S.live)return vLive();
  const now=new Date(),today=now.getDay(),g=game(),goal=S.goal||3,ws=weekStart();
  const trained=new Set(LOGS.map(l=>dkey(l.date)));
- const pills=ORDER.map((d,k)=>{const x=new Date(ws);x.setDate(ws.getDate()+k);const past=x<=now,on=trained.has(dkey(x)),isNow=dkey(x)===dkey(now),rest=!on&&restDays().includes(d),tag=canEdit()&&past?'button':'div';
+ const pills=ORDER.map((d,k)=>{const x=new Date(ws);x.setDate(ws.getDate()+k);const past=x<=now,on=trained.has(dkey(x)),isNow=dkey(x)===dkey(now),rest=!on&&(restDays().includes(d)||restDates().includes(dstr(x))),tag=canEdit()&&past?'button':'div';
   return`<${tag} class="pill ${on?'on':''} ${isNow?'now':''} ${rest?'rest':''}" ${tag==='button'?`data-a="pastday" data-d="${dstr(x)}" aria-label="Log a workout on ${DN[d]} ${x.getDate()}"`:`aria-label="${DN[d]} ${x.getDate()}${on?', trained':rest?', rest day':''}"`}><span>${DN[d].slice(0,3)}</span><b>${x.getDate()}</b>${rest?'<em>Rest</em>':''}</${tag}>`}).join('');
  const wl=LOGS.filter(l=>new Date(l.date)>=ws),doneN=new Set(wl.map(l=>l.name));
  const next=S.plans.find(p=>p.days.includes(today)&&!doneN.has(p.name))||S.plans.find(p=>!doneN.has(p.name)&&p.ex.length);
- const isToday=next&&next.days.includes(today),restNow=restDays().includes(today)&&!isToday&&!trained.has(dkey(now));
+ const isToday=next&&next.days.includes(today),restNow=(restDays().includes(today)||restDates().includes(dstr(now)))&&!isToday&&!trained.has(dkey(now));
  const first=LOGS.length?weekStart(new Date(LOGS[0].date)):ws,wn=Math.round((ws-first)/6048e5)+1;
  const pname=S.plans.length?(()=>{const s=S.plans.map(p=>p.name).join('/');return s.length>38?'My training split':s+' Split'})():'No plans yet';
  const left=Math.max(0,goal-g.weekCount);
@@ -2491,6 +2496,8 @@ document.addEventListener('click',ev=>{
   if(!(k>=1000&&k<=6000)){e.textContent='Enter calories between 1,000 and 6,000.';return}if(Math.abs(pp+cp+fp-100)>1){e.textContent=`Your percentages add up to ${pp+cp+fp}. Make them add up to 100.`;return}
   diet().custom={k,pp,cp,fp};save();toast('Targets saved');break}
  case'dcclear':delete diet().custom;save();toast('Using the estimate');break;
+ case'addrestdate':{const v=($('#rdate')||{}).value;if(!v)break;if(v<dstr(new Date(Date.now()-14*864e5))){toast('Pick a day in the last 2 weeks');break}if(LOGS.some(l=>dkey(l.date)===dkey(new Date(v+'T12:00:00')))){toast('You trained that day');break}const r=new Set(restDates());r.add(v);S.restDates=[...r].sort().slice(-60);save();toast('Rest day added');break}
+ case'rmrestdate':S.restDates=restDates().filter(x=>x!==b.dataset.d);save();break;
  case'restday':{const d=+b.dataset.d,r=restDays().filter(x=>x!==d);if(r.length===restDays().length)r.push(d);S.restDays=r.sort();save();break}
  case'setgoal':S.goal=+b.dataset.v;save();toast(`Weekly goal set to ${S.goal}`);break;
  case'pfc':{const p=ui.sheet.p,k=b.dataset.k,v=b.dataset.v;p[k]=k==='days'?+v:v;if(k==='hunit'){if(v==='ft'&&num(p.h)){const t=num(p.h)/2.54;p.ft=String(Math.floor(t/12));p.inch=String(Math.round(t-Math.floor(t/12)*12))}if(v==='cm'&&num(p.ft))p.h=String(Math.round((num(p.ft)*12+num(p.inch))*2.54))}return drawSheet()}
