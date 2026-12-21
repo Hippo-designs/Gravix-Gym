@@ -419,6 +419,9 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .rdl{display:flex;flex-wrap:wrap;gap:6px}.rdl .chip{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 12px;font-size:.84rem}.rdl .chip button{display:grid;place-items:center;width:22px;height:22px;background:none;color:inherit}.rdl svg{width:14px;height:14px}
 .attchip{display:inline-flex;align-items:center;gap:6px;margin:2px 0 10px;height:32px;padding:0 12px;border-radius:999px;background:var(--s2);color:var(--dim);font-size:.82rem;font-weight:600}.attchip svg{width:14px;height:14px}.attchip.on{color:var(--ink);background:var(--s3)}
 .attt{display:inline-block;margin-left:6px;font-size:.72rem;font-weight:600;color:var(--dim);background:var(--s3);border-radius:6px;padding:1px 6px;vertical-align:middle}
+.burn .bh{display:flex;align-items:center;gap:14px;margin-bottom:8px}.burn .bh b{display:block;font:800 1.2rem var(--display)}.burn .bh span{display:block;color:var(--dim);font-size:.88rem;margin-top:2px}
+.burn .bl{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line)}.burn .bl span{color:var(--dim)}
+.burn p{margin:10px 0 0}
 .dstreak{display:flex;align-items:center;gap:14px}
 .dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
 .dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
@@ -925,9 +928,13 @@ let tomb=[],acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
 /* one-time: the admin's week-2 weekend (19 and 20 Dec 2026) counts as rest */
 function adminFix(){if(!acct||!acct.admin||S.fixRest2)return;const r=new Set(Array.isArray(S.restDates)?S.restDates:[]);r.add('2026-12-19');r.add('2026-12-20');S.restDates=[...r].sort();S.fixRest2=1;if(ready){save();draw()}}
+/* fix earlier food values that were checked against labels and UK food tables */
+const FOODFIX=[['Back bacon, raw',{k:215,p:17,c:0,f:17}],['Meat-free mince (mycoprotein)',{k:103,p:16,c:2.6,f:1.7}],['Oven chips',{n:'Oven chips, baked',k:202,p:3.2,c:30,f:7.2}]];
+let fixPending=false;
+function foodFix(){if(S.fixFood1||!S.fl)return false;let ch=false;for(const v of Object.values(S.fl)){let dc=false;for(const e of (v.e||[])){const f=FOODFIX.find(x=>x[0]===e.n&&!e.b);if(f){Object.assign(e,f[1]);if(e.u==='s'&&e.sg)e.g=Math.round(e.q*e.sg*10)/10;dc=true}}if(dc){v.t=Date.now();ch=true}}S.fixFood1=1;return ch}
 function normalise(){
  S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[],...(Array.isArray(p.g)?{g:p.g}:{}),...(p.tg&&typeof p.tg==='object'?{tg:p.tg}:{})}));
- S.custom=S.custom||{};if(!S.fl||typeof S.fl!=='object')S.fl={};if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
+ S.custom=S.custom||{};if(!S.fl||typeof S.fl!=='object')S.fl={};if(foodFix())fixPending=true;if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
 const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
 function writeLocal(){if(cloud)return;try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS,deleted:tomb,acct:acct.id,base:acct.base,synced:acct.synced,name:acct.name,admin:acct.admin}))}catch(e){toast('Could not save on this device')}}
@@ -957,7 +964,7 @@ function mergeIn(d){
  const m=new Map();for(const l of [...(d.logs||[]),...LOGS])if(l&&l.id&&l.date&&Array.isArray(l.ex)&&!del.has(l.id)){const o=m.get(l.id);if(!o||(l.edited||0)>=(o.edited||0))m.set(l.id,l)}
  LOGS=[...m.values()].sort((a,b)=>a.date.localeCompare(b.date));
  const rf=(d.state&&d.state.fl)||{},lf=S.fl||{},fl={...rf};let localWon=false;for(const [k,v] of Object.entries(lf))if(!fl[k]||(v.t||0)>(fl[k].t||0)){fl[k]=v;localWon=true}
- if(d.state&&(+d.state.updated||0)>(S.updated||0)&&!dirty){S=Object.assign(defaults(),d.state);normalise();S.fl=fl;if(localWon&&JSON.stringify(fl)!==JSON.stringify(rf))setTimeout(()=>save(),0)}else S.fl=fl;
+ if(d.state&&(+d.state.updated||0)>(S.updated||0)&&!dirty){S=Object.assign(defaults(),d.state);normalise();S.fl=fl;if(fixPending){fixPending=false;setTimeout(()=>save(),0)}if(localWon&&JSON.stringify(fl)!==JSON.stringify(rf))setTimeout(()=>save(),0)}else S.fl=fl;
 }
 function syncSoon(ms){if(cloud||!acct.key)return;clearTimeout(syncT);syncT=setTimeout(()=>syncNow(),ms)}
 function leaveSync(){
@@ -1069,7 +1076,7 @@ async function boot(){
  if(!key)return showLogin();
  const old=readLocal();normalise();
  acct={key,name:old&&old.name||'',admin:!!(old&&old.admin),base:old?old.base:0,synced:old?old.synced:0,status:'idle',id:old&&old.acct||await keyId(key)};
- ready=true;adminFix();draw();syncNow().then(()=>{adminFix();maybeWelcome()});
+ ready=true;adminFix();draw();syncNow().then(()=>{adminFix();if(fixPending){fixPending=false;save()}maybeWelcome()});
  call('/me').then(r=>{acct.name=r.data.name;acct.admin=!!r.data.admin;writeLocal();adminFix();softDraw()}).catch(e=>{if(e.status===401)signOut('This key is not valid any more. Ask for a new one.');else if(e.status===403&&e.code==='disabled')signOut('This key has been turned off. Ask the person who gave it to you.')});
 }
 
@@ -1871,8 +1878,8 @@ const FOODS=[
  ['Turkey mince, 7% fat, raw',140,20,0,6.5,'Pack',500],['Beef mince, 5% fat, raw',124,21.2,0,4.5,'Portion',125],['Beef mince, 20% fat, raw',254,17.2,0,20,'Portion',125],
  ['Sirloin steak, grilled',195,29,0,8.5,'1 steak',200],['Salmon fillet, raw',208,20.4,0,13.4,'1 fillet',120],['Tuna in spring water, drained',116,25.5,0,0.8,'1 can',112],
  ['Cod, raw',82,17.8,0,0.7,'1 fillet',140],['Prawns, cooked',99,24,0.2,0.3,'Handful',60],['Egg',143,12.6,0.7,9.5,'1 large egg',58],['Egg whites',52,10.9,0.7,0.2,'Carton',500],
- ['Scrambled eggs',149,10,1.6,11,'2 eggs',120],['Back bacon, raw',215,16.6,0.1,16.5,'1 rasher',25],['Ham, sliced',110,18,1.2,3.5,'1 slice',25],
- ['Pork sausage, grilled',294,14.5,9.8,22,'1 sausage',45],['Tofu, firm',144,17.3,2.8,8.7,'Block',280],['Meat-free mince (mycoprotein)',98,14.5,3,2,'Portion',100],
+ ['Scrambled eggs',149,10,1.6,11,'2 eggs',120],['Back bacon, raw',215,17,0,17,'1 rasher',37],['Ham, sliced',110,18,1.2,3.5,'1 slice',25],
+ ['Pork sausage, grilled',294,14.5,9.8,22,'1 sausage',45],['Tofu, firm',144,17.3,2.8,8.7,'Block',280],['Meat-free mince (mycoprotein)',103,16,2.6,1.7,'Portion',71],
  ['Whey protein powder',400,80,8,6,'1 scoop',30],['Semi-skimmed milk',47,3.5,4.8,1.7,'1 glass',250,1],['Whole milk',64,3.3,4.7,3.6,'1 glass',250,1],
  ['Skimmed milk',35,3.5,5,0.1,'1 glass',250,1],['Oat drink',45,1,6.6,1.5,'1 glass',250,1],['Greek yoghurt, 0% fat',54,10.3,3,0,'1 pot',170],
  ['Greek yoghurt, full fat',97,9,4,5,'1 pot',170],['Skyr, natural',64,11,4,0.2,'1 pot',150],['Cottage cheese',98,11,3.4,4.3,'Half tub',150],
@@ -1883,7 +1890,7 @@ const FOODS=[
  ['Flour tortilla wrap',300,8,50,7,'1 wrap',62],['Crumpet',173,6,36,0.8,'1 crumpet',55],['Porridge oats',374,11,60,8,'Portion',40],
  ['Granola',450,9,60,18,'Portion',45],['Cornflakes',378,7,84,0.9,'Portion',30],['Wheat biscuits',362,12,69,2,'2 biscuits',37.5],
  ['Potatoes, boiled',86,1.7,20,0.1,'Portion',175],['Baked potato, with skin',93,2.5,21,0.1,'1 medium',180],['Sweet potato, baked',90,2,20.7,0.2,'1 medium',150],
- ['Oven chips',160,2.7,25,5,'Portion',125],['Egg noodles, cooked',138,4.5,25,2,'Portion',200],['Couscous, cooked',112,3.8,23.2,0.2,'Portion',150],
+ ['Oven chips, baked',202,3.2,30,7.2,'Portion',110],['Egg noodles, cooked',138,4.5,25,2,'Portion',200],['Couscous, cooked',112,3.8,23.2,0.2,'Portion',150],
  ['Quinoa, cooked',120,4.4,21.3,1.9,'Portion',150],['Banana',89,1.1,22.8,0.3,'1 medium',118],['Apple',52,0.3,13.8,0.2,'1 medium',182],
  ['Orange',47,0.9,11.8,0.1,'1 medium',131],['Strawberries',32,0.7,7.7,0.3,'Handful',80],['Blueberries',57,0.7,14.5,0.3,'Handful',80],
  ['Grapes',69,0.7,18.1,0.2,'Handful',80],['Raisins',299,3.1,79,0.5,'Small box',14],['Avocado',160,2,8.5,14.7,'Half',75],['Mango',60,0.8,15,0.4,'Portion',80],
@@ -1957,7 +1964,7 @@ function dietTargets(){
 function macroBar(lbl,v,t,col){const pc=t?Math.min(100,v/t*100):0,over=t&&v>t*1.05;return`<div class="mb"><div class="mbh"><b>${lbl}</b><span>${Math.round(v)}<small> / ${t||'–'} g</small></span></div><i><u style="width:${pc}%;background:${over?'var(--orange)':col}"></u></i></div>`}
 function calRing(eaten,goal){const r=52,C=2*Math.PI*r,pc=goal?Math.min(1,eaten/goal):0,over=goal&&eaten>goal;return`<svg viewBox="0 0 128 128" class="cring" aria-hidden="true"><circle cx="64" cy="64" r="${r}" class="bg"/><circle cx="64" cy="64" r="${r}" class="fg" style="stroke:${over?'var(--orange)':'var(--acc)'};stroke-dasharray:${C};stroke-dashoffset:${C*(1-pc)}"/></svg>`}
 function foodSummary(d,compact){
- const t=dietTargets(),x=dayTot(d),left=t?t.kcal-Math.round(x.k):0;
+ let t=dietTargets();const x=dayTot(d);if(t&&eatBack()){const B=dayBurn(d);if(B&&B.net>0)t={...t,kcal:t.kcal+B.net,c:t.c+Math.round(B.net/4),ex:B.net}}const left=t?t.kcal-Math.round(x.k):0;
  if(!t)return`<section class="card fsetup"><b>Set up your daily targets</b><p class="muted">Add your height and body weight and GRAVIX will work out how many calories, and how much protein, carbs and fat, to eat each day.</p><button class="btn acc" data-a="profile">${ic('edit')}Add my details</button></section>`;
  return`<section class="card fsum" ${compact?'data-a="tab" data-t="food" role="button" tabindex="0"':''}>
   <div class="fsum-top"><div class="ringwrap">${calRing(x.k,t.kcal)}<div class="rc"><b>${fmt(Math.abs(left))}</b><span>${left>=0?'left':'over'}</span></div></div>
@@ -1969,12 +1976,29 @@ function foodSummary(d,compact){
 function entryLine(e){const x=eTot(e),qm=[x.p?Math.round(x.p)+' g protein':'',x.c?Math.round(x.c)+' g carbs':'',x.f?Math.round(x.f)+' g fat':''].filter(Boolean).join(', '),q=e.u==='s'?`${fmt(e.q)} × ${esc(e.s)} (${fmt(Math.round(e.g))} ${e.ml?'ml':'g'})`:e.qa?(e.n==='Quick add'?(qm||'Calories only'):'Quick add'+(qm?', '+qm:'')):`${fmt(Math.round(e.g))} ${e.ml?'ml':'g'}`;
  return`<button class="fent" data-a="fedit" data-id="${e.id}"><div class="t"><b>${esc(e.n)}</b><span>${e.b?esc(e.b)+', ':''}${q}</span></div><strong>${fmt(Math.round(x.k))}</strong></button>`}
 const mealNow=()=>{const h=new Date().getHours();return h<11?0:h<15?1:h<21?2:3};
+/* calories burned in workouts. METs from the 2024 Adult Compendium of Physical Activities; running and walking from the ACSM equations when you log a distance */
+const CMET={'Treadmill run':9.8,'Outdoor run':9.8,'Treadmill incline walk':6,'Outdoor walk':3.5,'Hiking':6,'Stationary bike':6.8,'Spin bike':9,'Outdoor cycle':7.5,'Assault bike':8.8,'Rowing machine':7.5,'Ski erg':7.5,'Elliptical':5,'Stair climber':9,'Swimming':7,'Jump rope':11.8,'Sled push':8,'Battle ropes':7.5,'HIIT circuit':8};
+function cardioMet(n,min,dist){const km=dU()==='mi'?dist*1.609:dist;if(min>0&&km>0&&/run|walk/i.test(n)){const v=km*1000/min;/* metres per minute */if(/run/i.test(n)||v>134)return Math.min(20,(0.2*v+3.5)/3.5);return Math.max(2,(0.1*v+3.5)/3.5)}return CMET[n]||7}
+function burnOf(l,kg){let cMin=0,k=0,net=0;const add=(met,min)=>{k+=met*kg*min/60;net+=(met-1)*kg*min/60};
+ const st=l.ex.filter(e=>!isCardio(e.n)),sets=st.reduce((t,e)=>t+work(e.sets).length,0);
+ for(const e of l.ex)if(isCardio(e.n))for(const s of e.sets){const t=num(s.t);if(t>0){add(cardioMet(e.n,t,num(s.d)),t);cMin+=t}}
+ if(sets){const big=st.filter(e=>/squat|deadlift|leg press|hack|lunge|split squat|hip thrust|clean|snatch/i.test(e.n)).reduce((t,e)=>t+work(e.sets).length,0),linked=st.filter(e=>e.g).length;
+  const met=linked>=st.length/2?5.8:big>=sets*0.3?5:3.5,dm=l.dur>0?l.dur/60000:sets*2.5,smin=Math.max(0,Math.min(180,dm-cMin));if(smin>0)add(met,smin)}
+ return{k:Math.round(k),net:Math.round(net),min:Math.round((l.dur||0)/60000)}}
+function dayBurn(d){const b=bwNow();if(!b)return null;const kg=toKg(b.w),ls=LOGS.filter(l=>dstr(new Date(l.date))===d);if(!ls.length)return{ls:[],k:0,net:0};const r=ls.map(l=>({l,...burnOf(l,kg)}));return{ls:r,k:r.reduce((t,x)=>t+x.k,0),net:r.reduce((t,x)=>t+x.net,0)}}
+const eatBack=()=>(diet().act||'mod')==='sed';
+function burnCard(d){const B=dayBurn(d);if(!B||!B.ls.length)return'';const eb=eatBack();
+ return`<h2>Exercise</h2><section class="card burn"><div class="bh"><span class="pic red">${ic('flame')}</span><div><b>${fmt(B.k)} kcal burned</b><span>${B.ls.length===1?'1 workout':B.ls.length+' workouts'} today, about ${fmt(B.net)} kcal above resting</span></div></div>
+ ${B.ls.map(x=>`<div class="bl"><span>${esc(x.l.name||'Workout')}${x.min?`, ${x.min} min`:''}</span><b>${fmt(x.k)} kcal</b></div>`).join('')}
+ <p class="muted sm">${eb?`Your activity is set to mostly sitting, so the ${fmt(B.net)} kcal above resting is added to today's goal.`:`Already counted in your daily goal through your activity level, so it isn't added again.`} Estimated from your workout time and body weight using research values for weight training and cardio; real burn varies by about 20%.</p></section>`}
 function vFood(){
  const d=fDate(),today=dstr(new Date()),dt=new Date(d+'T12:00:00'),day=fday(d),t=dietTargets();
  const lbl=d===today?'Today':d===dstr(new Date(Date.now()-864e5))?'Yesterday':dt.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'});
  const glass=250,wGoal=t?t.water:2500,wn=Math.round((day.w||0)/glass),wg=Math.max(8,Math.ceil(wGoal/glass));
  return`${header('Food','Diary',`<button class="iconbtn" data-a="dietgoals" aria-label="Calorie and macro targets">${ic('sliders')}</button>`,`<div class="dnav"><button class="iconbtn" data-a="fday" data-v="-1" aria-label="Previous day">${ic('back')}</button><b>${lbl}</b><button class="iconbtn" data-a="fday" data-v="1" aria-label="Next day" ${d>=today?'disabled':''}><span style="display:inline-flex;transform:scaleX(-1)">${ic('back')}</span></button></div>`)}
  ${foodSummary(d)}
+ ${burnCard(d)}
+ <h2>Meals</h2>
  ${MEALS.map((m,mi)=>{const es=day.e.filter(e=>e.m===mi),k=es.reduce((s,e)=>s+eTot(e).k,0);return`<section class="card meal"><div class="mh"><h3>${m}</h3><span>${es.length?fmt(Math.round(k))+' kcal':''}</span></div>
   ${es.map(entryLine).join('')}
   <div class="mf"><button class="btn ghost sm" data-a="addfood" data-m="${mi}">${ic('plus')}Add food</button>${!es.length&&fday(dstr(new Date(dt.getTime()-864e5))).e.some(e=>e.m===mi)?`<button class="btn ghost sm" data-a="copymeal" data-m="${mi}">${ic('repeat')}Copy yesterday</button>`:''}</div></section>`}).join('')}
