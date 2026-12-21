@@ -918,9 +918,11 @@ const SITE='https://hippo-designs.github.io/Gravix-Gym/';
 const LKEY='gymlog',AKEY='gravix-key';
 let tomb=[],acct={key:null,name:'',admin:false,base:0,synced:0,status:'idle',id:''},syncT=null,syncing=null,syncAgain=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+/* one-time: the admin's week-2 weekend (19 and 20 Dec 2026) counts as rest */
+function adminFix(){if(!acct||!acct.admin||S.fixRest2)return;const r=new Set(Array.isArray(S.restDates)?S.restDates:[]);r.add('2026-12-19');r.add('2026-12-20');S.restDates=[...r].sort();S.fixRest2=1;if(ready){save();draw()}}
 function normalise(){
  S.plans=(S.plans||[]).map((p,k)=>({id:p.id||'p'+uid()+k,name:p.name||'Workout',ex:Array.isArray(p.ex)?p.ex:[],days:Array.isArray(p.days)?p.days:[],...(Array.isArray(p.g)?{g:p.g}:{}),...(p.tg&&typeof p.tg==='object'?{tg:p.tg}:{})}));
- S.custom=S.custom||{};if(acct&&acct.admin&&!S.fixRest1){S.fixRest1=1;S.restDates=[...new Set([...(Array.isArray(S.restDates)?S.restDates:[]),'2026-12-19','2026-12-20'])].sort();S.updated=Date.now();setTimeout(()=>{if(ready)save()},1500)}if(!S.fl||typeof S.fl!=='object')S.fl={};if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
+ S.custom=S.custom||{};if(!S.fl||typeof S.fl!=='object')S.fl={};if(!Array.isArray(S.myfoods))S.myfoods=[];if(!S.diet||typeof S.diet!=='object')S.diet={};S.rest=+S.rest||120;S.unit=S.unit==='lb'?'lb':'kg';S.updated=+S.updated||0;
 }
 const payload=()=>({app:'gravix',v:1,state:JSON.parse(JSON.stringify(S)),logs:LOGS,deleted:tomb});
 function writeLocal(){if(cloud)return;try{localStorage.setItem(LKEY,JSON.stringify({...S,logs:LOGS,deleted:tomb,acct:acct.id,base:acct.base,synced:acct.synced,name:acct.name,admin:acct.admin}))}catch(e){toast('Could not save on this device')}}
@@ -1025,7 +1027,7 @@ document.addEventListener('submit',async ev=>{
   acct={key,name:me.name,admin:!!me.admin,base:old&&old.acct===id?old.base:0,synced:0,status:'idle',id};
   if(oldLogs){S.updated=0} /* never let old device settings override the account */
   ls.set(AKEY,key);ready=true;ui.tab='train';writeLocal();draw();
-  await syncNow();
+  await syncNow();adminFix();
   toast(me.admin?'Signed in as admin':'Welcome, '+me.name);
   maybeWelcome();
  }catch(e){
@@ -1062,8 +1064,8 @@ async function boot(){
  if(!key)return showLogin();
  const old=readLocal();normalise();
  acct={key,name:old&&old.name||'',admin:!!(old&&old.admin),base:old?old.base:0,synced:old?old.synced:0,status:'idle',id:old&&old.acct||await keyId(key)};
- ready=true;draw();syncNow().then(()=>maybeWelcome());
- call('/me').then(r=>{acct.name=r.data.name;acct.admin=!!r.data.admin;writeLocal();softDraw()}).catch(e=>{if(e.status===401)signOut('This key is not valid any more. Ask for a new one.');else if(e.status===403&&e.code==='disabled')signOut('This key has been turned off. Ask the person who gave it to you.')});
+ ready=true;adminFix();draw();syncNow().then(()=>{adminFix();maybeWelcome()});
+ call('/me').then(r=>{acct.name=r.data.name;acct.admin=!!r.data.admin;writeLocal();adminFix();softDraw()}).catch(e=>{if(e.status===401)signOut('This key is not valid any more. Ask for a new one.');else if(e.status===403&&e.code==='disabled')signOut('This key has been turned off. Ask the person who gave it to you.')});
 }
 
 /* ---------- admin: friend keys ---------- */
