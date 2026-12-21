@@ -910,8 +910,8 @@ const ATTS=[['Rope','Two-ended rope'],['Straight bar','Short straight bar'],['V-
 const isCable=n=>!isCardio(n)&&/cable|pulley|pushdown|push-down|pulldown|pull-down|face pull|crossover|pull-through|woodchop|lat pulldown|seated row|cable row|kickback|straight-arm|machine row|low row|high row/i.test(n);
 const attOf=e=>e&&e.att?e.att:'';
 function lastSets(n,skip,att){let any=null;for(let i=LOGS.length-1;i>=0;i--){if(LOGS[i].id===skip)continue;const e=LOGS[i].ex.find(e=>e.n===n&&(!att||e.att===att));if(e)return e.sets;if(!any&&att){const x=LOGS[i].ex.find(e=>e.n===n);if(x)any=x.sets}}return any||[]}
-function bestBefore(n,date){let b=0;for(const l of LOGS){if(l.date>=date)continue;for(const e of l.ex)if(e.n===n)for(const s of e.sets)b=Math.max(b,sc(n,s))}return b}
-function prsIn(log){return log.ex.map(e=>{const b=prBest(e.n,e.sets),prev=bestBefore(e.n,log.date);return prev&&b.v>prev+.01?{n:e.n,v:b.v,label:b.label}:null}).filter(Boolean)}
+function bestBefore(n,date,att){let b=0;for(const l of LOGS){if(l.date>=date)continue;for(const e of l.ex)if(e.n===n&&(e.att||'')===(att||''))for(const s of e.sets)b=Math.max(b,sc(n,s))}return b}
+function prsIn(log){return log.ex.map(e=>{const b=prBest(e.n,e.sets),prev=bestBefore(e.n,log.date,e.att);return prev&&b.v>prev+.01?{n:e.n,v:b.v,label:b.label}:null}).filter(Boolean)}
 
 let toastT;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.toggle('top',!!(ui.sheet||S.live&&ui.tab==='train'));t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,2600)}
@@ -1343,22 +1343,39 @@ const HEAD_RULES=[
 ];
 const headCache=new Map();
 /* returns [[head id, weight]] */
-function headsOf(n){
- if(headCache.has(n))return headCache.get(n);
+/* how the attachment changes which heads a cable exercise works most: [muscle, exercise, attachments, main heads, helpers] */
+const ATT_RULES=[
+ ['Triceps',/pushdown|push-down/i,['Rope'],['tri_lat'],['tri_med','tri_long']],
+ ['Triceps',/pushdown|push-down/i,['Straight bar','EZ bar','V-bar'],['tri_lat','tri_med'],['tri_long']],
+ ['Biceps',/curl/i,['Rope'],['brachialis','brachiorad'],['bi_long','bi_short']],
+ ['Biceps',/curl/i,['Straight bar'],['bi_long','bi_short'],['brachialis']],
+ ['Biceps',/curl/i,['EZ bar'],['bi_short','bi_long'],['brachialis','brachiorad']],
+ ['Back',/pulldown|pull-down/i,['Lat bar','Straight bar'],['lats','teres'],['traps_low','delt_rear','bi_long','bi_short']],
+ ['Back',/pulldown|pull-down/i,['Close-grip handle','V-bar','Wide neutral bar','Rope','Single handle'],['lats'],['teres','bi_long','bi_short','brachialis','traps_low']],
+ ['Back',/row/i,['Lat bar','Straight bar','Wide neutral bar'],['traps_mid','lats'],['delt_rear','teres','infra','bi_long','bi_short']],
+ ['Back',/row/i,['Rope'],['traps_mid'],['delt_rear','lats','infra','bi_long']],
+ ['Back',/row/i,['Close-grip handle','V-bar','Single handle'],['lats','traps_mid'],['teres','delt_rear','bi_long','bi_short','brachialis']]
+];
+/* load you can move compared with the attachment the strength standards assume; used only for strength ranks */
+const ATT_LOAD=[[/^(triceps |cable |straight-bar |v-bar )?pushdown/i,{Rope:.85,'Single handle':.55}],[/^(lat |cable )?pulldown|^lat pulldown/i,{'Close-grip handle':1.05,'V-bar':1.05,'Rope':.9,'Single handle':.55}],[/seated cable row/i,{'Lat bar':.95,'Straight bar':.95,'Wide neutral bar':.95,'Rope':.9,'Single handle':.55}],[/^cable curl/i,{Rope:.9,'Single handle':.55}]];
+const attLoad=(n,att)=>{if(!att)return 1;for(const [re,f] of ATT_LOAD)if(re.test(n))return f[att]||1;return 1};
+function headsOf(n,att){
+ const ck=n+'|'+(att||'');if(headCache.has(ck))return headCache.get(ck);
  const g=muscle(n),o={};let hit=null;
- for(const r of HEAD_RULES)if(r[0]===g&&r[1].test(n)){hit=r;break}
+ if(att)for(const r of ATT_RULES)if(r[0]===g&&r[1].test(n)&&!/overhead|straight-arm/i.test(n)&&r[2].includes(att)){hit=[g,null,r[3],r[4]];break}
+ if(!hit)for(const r of HEAD_RULES)if(r[0]===g&&r[1].test(n)){hit=r;break}
  const main=hit?hit[2]:Object.keys(HEAD).filter(k=>HEAD[k][0]===g),help=hit?hit[3]:[];
  for(const h of main)o[h]=HEAD[h][0]===g?1:.5;
  for(const h of help)if(!(h in o))o[h]=.5;
- const r=Object.entries(o);headCache.set(n,r);return r;
+ const r=Object.entries(o);headCache.set(ck,r);return r;
 }
-function headSets(days){const from=Date.now()-days*864e5,c={};Object.keys(HEAD).forEach(k=>c[k]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{if(isCardio(e.n))return;const n=work(e.sets).length;if(n)for(const [h,w] of headsOf(e.n))c[h]+=n*w}));return c}
+function headSets(days){const from=Date.now()-days*864e5,c={};Object.keys(HEAD).forEach(k=>c[k]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{if(isCardio(e.n))return;const n=work(e.sets).length;if(n)for(const [h,w] of headsOf(e.n,e.att))c[h]+=n*w}));return c}
 const detailOn=()=>S.bodyDetail!==false;
 function bodyPair2(o={}){return`<div class="bodies ${o.cls||''}"><figure>${body2SVG('front',o)}<figcaption>Front</figcaption></figure><figure>${body2SVG('back',o)}<figcaption>Back</figcaption></figure></div>`}
 const bodyToggle=()=>`<div class="bodytog" role="group" aria-label="Body map detail">${[[0,'Simple'],[1,'Detailed']].map(([v,t])=>`<button class="${detailOn()==!!v?'on':''}" data-a="bodyd" data-v="${v}">${t}</button>`).join('')}</div>`;
 
 const LEVELS=[[0,'None'],[1,'1 to 3'],[4,'4 to 7'],[8,'8 to 11'],[12,'12 or more']];
-function muscleSets(days){const from=Date.now()-days*864e5,c={};MUSCLES.forEach(m=>c[m]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{if(isCardio(e.n))return;const n=work(e.sets).length;if(n)for(const [m,w] of Object.entries(shares(e.n)))if(m in c)c[m]+=n*w}));return c}
+function muscleSets(days){const from=Date.now()-days*864e5,c={};MUSCLES.forEach(m=>c[m]=0);LOGS.filter(l=>new Date(l.date)>=from).forEach(l=>l.ex.forEach(e=>{if(isCardio(e.n))return;const n=work(e.sets).length;if(n)for(const [m,w] of Object.entries(shares(e.n,e.att)))if(m in c)c[m]+=n*w}));return c}
 function bodyPair(c,o={}){return`<div class="bodies ${o.cls||''}"><figure>${bodySVG('front',c,o)}<figcaption>Front</figcaption></figure><figure>${bodySVG('back',c,o)}<figcaption>Back</figcaption></figure></div>`}
 const legend=()=>`<div class="lvl">${LEVELS.map(([n,t])=>`<span><i style="background:${shade(n)}"></i>${t}</span>`).join('')}</div>`;
 
@@ -1383,7 +1400,7 @@ const STDALL=[...Object.entries(STD).map(([n,[m,t]])=>[n,m,t]),...STD2];
 const stdFor=(n,m)=>{const r=STDALL.find(x=>x[0]===n&&x[1]===m);return r&&r[2]};
 /* main muscle counts fully; muscles that help (from the heads an exercise works) count as half a set */
 const shareCache=new Map();
-function shares(n){if(shareCache.has(n))return shareCache.get(n);const m=muscle(n),o={[m]:1};for(const [h,w] of headsOf(n)){const g=HEAD[h][0];o[g]=Math.max(o[g]||0,w)}shareCache.set(n,o);return o}
+function shares(n,att){const ck=n+'|'+(att||'');if(shareCache.has(ck))return shareCache.get(ck);const m=muscle(n),o={[m]:1};for(const [h,w] of headsOf(n,att)){const g=HEAD[h][0];o[g]=Math.max(o[g]||0,w)}shareCache.set(ck,o);return o}
 const MTIERS=[['Iron','#8f9aa6'],['Bronze','#d98c4e'],['Silver','#e6eaef'],['Gold','#f5c542'],['Platinum','#78e3d6'],['Diamond','#8db7ff'],['Titan','#ff5d5d']];
 const MCUT=[0,.9,1.6,2.3,3,3.7,4.4];
 const LVLN=['Beginner','Novice','Intermediate','Advanced','Elite'];
@@ -1396,7 +1413,7 @@ function muscleRanks(){
  const bw=bwNow(),key=LOGS.length+'|'+(LOGS.length?LOGS[LOGS.length-1].id:'')+'|'+LOGS.reduce((t,l)=>t+(l.edited||0),0)+'|'+(bw?bw.w:0)+'|'+JSON.stringify(S.profile||{})+'|'+new Date().toDateString();
  if(MR&&MRkey===key)return MR;
  const since=Date.now()-180*864e5,from4=Date.now()-28*864e5,best={},recent={},sets4={},ever={};
- for(const l of LOGS){const d=new Date(l.date);for(const e of l.ex){if(isCardio(e.n))continue;const b=Math.max(0,...e.sets.filter(x=>num(x.r)<=15).map(e1));best[e.n]=Math.max(best[e.n]||0,b);if(d>=since)recent[e.n]=Math.max(recent[e.n]||0,b);const ws=work(e.sets).length;for(const [m,w] of Object.entries(shares(e.n))){if(ws||w===1)ever[m]=1;if(d>=from4)sets4[m]=(sets4[m]||0)+ws*w}}}
+ for(const l of LOGS){const d=new Date(l.date);for(const e of l.ex){if(isCardio(e.n))continue;const b=Math.max(0,...e.sets.filter(x=>num(x.r)<=15).map(e1))/attLoad(e.n,e.att);best[e.n]=Math.max(best[e.n]||0,b);if(d>=since)recent[e.n]=Math.max(recent[e.n]||0,b);const ws=work(e.sets).length;for(const [m,w] of Object.entries(shares(e.n,e.att))){if(ws||w===1)ever[m]=1;if(d>=from4)sets4[m]=(sets4[m]||0)+ws*w}}}
  const out={};
  for(const m of MUSCLES){
   const wk=(sets4[m]||0)/4,T=Math.min(4,wk/4),F=strengthF(m);
@@ -1527,7 +1544,7 @@ function game(){
  const unlock=(id,l)=>{if(!badges[id])badges[id]={at:l.date,log:l.id}};
  for(const l of LOGS){
   n++;let lp=0,ls=0,lx=0;
-  for(const e of l.ex){const c=isCardio(e.n),b=Math.max(0,...e.sets.map(s=>sc(e.n,s)));if(best[e.n]&&b>best[e.n]+.01)lp++;if(!best[e.n]||b>best[e.n])best[e.n]=b;ls+=work(e.sets).length;
+  for(const e of l.ex){const c=isCardio(e.n),b=Math.max(0,...e.sets.map(s=>sc(e.n,s))),bk=e.n+'|'+(e.att||'');if(best[bk]&&b>best[bk]+.01)lp++;if(!best[bk]||b>best[bk])best[bk]=b;ls+=work(e.sets).length;
    if(c){unlock('cardio1',l);for(const s of e.sets){cMin+=num(s.t);cDist+=num(s.d);lx+=Math.max(1,Math.round(num(s.t)/5))}if(cDist>=50)unlock('dist50',l);if(cDist>=100)unlock('dist100',l);if(cMin>=600)unlock('cmin600',l);if(cMin>=3000)unlock('cmin3000',l)}else lx+=work(e.sets).length;
    for(const s of e.sets){if(s.w)continue;volT+=num(s.kg)*num(s.r);const kg=num(s.kg);if(num(s.r)<1)continue;if(kg>=(lb?225:100))unlock('heavy',l);
     for(const [ns,ms] of Object.values(PL))if(ns.includes(e.n))for(const [k1,l1,id] of ms)if(kg>=(lb?l1:k1))unlock(id,l);
@@ -1806,7 +1823,7 @@ function vExercise(){
  ${h.length?`<div class="recs"><div class="stat"><b>${fmt(num(rec.top.kg||0))}<small>${S.unit}</small></b><span>Heaviest weight${rec.top.r?`, ${esc(rec.top.r)} reps`:''}</span></div><div class="stat"><b>${fmt(Math.round(rec.e1))}<small>${S.unit}</small></b><span>Best estimated one-rep max</span></div><div class="stat"><b>${fmtVol(rec.vol)}<small>${S.unit}</small></b><span>Best session volume</span></div><div class="stat"><b>${rec.reps}</b><span>Most reps in a set</span></div></div>
  ${bwNow()&&rec.e1?`<p class="muted" style="margin:-2px 0 14px">Your best estimated one-rep max is <strong style="color:#fff">${(toKg(rec.e1)/toKg(bwNow().w)).toFixed(2)} times</strong> your body weight.</p>`:''}<section class="card chart"><div class="seg sm">${[['e1','One-rep max'],['top','Heaviest'],['vol','Volume']].map(([k,t])=>`<button class="${met===k?'on':''}" data-a="metric" data-v="${k}">${t}</button>`).join('')}</div>${chart(pts,met==='vol'?S.unit+' volume':S.unit)}</section>`
  :`<div class="empty" style="margin-top:6px"><b>No sets logged yet</b><p>Add ${esc(n)} to a workout and your records will show here.</p></div>`}
- <section class="card exmus"><div class="mm">${bodyPair(c,{sel:m,cls:'mini'})}</div><div><b>Main muscle</b><p class="muted">${esc(m)}</p>${(()=>{if(isCardio(n))return'';const hs=headsOf(n),main=hs.filter(x=>x[1]===1).map(x=>HEAD[x[0]][1]),help=hs.filter(x=>x[1]<1).map(x=>HEAD[x[0]][1]);return`${main.length?`<b style="display:block;margin-top:10px">Mostly works</b><p class="muted">${esc(main.join(', '))}</p>`:''}${help.length?`<b style="display:block;margin-top:10px">Also helps</b><p class="muted">${esc(help.join(', '))} <span class="sm">(half a set each)</span></p>`:''}`})()}</div></section>
+ <section class="card exmus"><div class="mm">${bodyPair(c,{sel:m,cls:'mini'})}</div><div><b>Main muscle</b><p class="muted">${esc(m)}</p>${(()=>{if(isCardio(n))return'';const hs=headsOf(n),main=hs.filter(x=>x[1]===1).map(x=>HEAD[x[0]][1]),help=hs.filter(x=>x[1]<1).map(x=>HEAD[x[0]][1]);return`${main.length?`<b style="display:block;margin-top:10px">Mostly works</b><p class="muted">${esc(main.join(', '))}</p>`:''}${help.length?`<b style="display:block;margin-top:10px">Also helps</b><p class="muted">${esc(help.join(', '))} <span class="sm">(half a set each)</span></p>`:''}${(()=>{if(!isCable(n)||/overhead|straight-arm/i.test(n))return'';const g=muscle(n),rs=ATT_RULES.filter(r=>r[0]===g&&r[1].test(n));if(!rs.length)return'';return`<b style="display:block;margin-top:10px">By attachment</b>${rs.map(r=>`<p class="muted" style="margin:2px 0">${r[2].join(', ')}: mostly ${r[3].map(h=>HEAD[h][1]).join(', ')}${(()=>{const f=attLoad(n,r[2][0]);return f!==1?`, about ${Math.round(f*100)}% of the bar weight`:''})()}</p>`).join('')}`})()}`})()}</div></section>
  ${h.length?`<h2>History</h2><div class="stack">${[...h].reverse().map(x=>`<section class="card hx"><div class="hx-h"><b>${esc(x.w)}</b><span>${x.d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span></div><div class="setl">${x.sets.map((s,k)=>`<div><i>${k+1}</i><span>${esc(fmt(num(s.kg)))} ${S.unit} × ${esc(s.r)}</span><em>${fmt(Math.round(e1(s)))} ${S.unit} 1RM</em></div>`).join('')}</div></section>`).join('')}</div>`:''}`;
 }
 
@@ -1835,7 +1852,7 @@ function vHistory(){
  for(const l of [...LOGS].reverse()){
   const d=new Date(l.date),m=d.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
   if(m!==mon){const ml=LOGS.filter(x=>new Date(x.date).toLocaleDateString('en-GB',{month:'long',year:'numeric'})===m);out+=`<div class="month"><span>${m}</span><em>${ml.length} workout${ml.length===1?'':'s'}</em></div>`;mon=m}
-  const open=ui.open===l.id,prs=prsIn(l).map(x=>x.n),c={};l.ex.forEach(e=>{if(isCardio(e.n))return;const k=work(e.sets).length;for(const [mm,w] of Object.entries(shares(e.n)))c[mm]=(c[mm]||0)+k*w*3});
+  const open=ui.open===l.id,prs=prsIn(l).map(x=>x.n),c={};l.ex.forEach(e=>{if(isCardio(e.n))return;const k=work(e.sets).length;for(const [mm,w] of Object.entries(shares(e.n,e.att)))c[mm]=(c[mm]||0)+k*w*3});
   out+=`<article class="card feed">
    <div class="fh"><div class="t"><b>${esc(l.name)}</b><span>${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}, ${d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="fmap">${bodySVG('front',c)}${bodySVG('back',c)}</div></div>
    <div class="fstats"><div><span>XP</span><b class="xpg">+${(game().per[l.id]||{}).xp||0}</b></div><div><span>Time</span><b>${l.dur?dur(l.dur):'–'}</b></div><div><span>Volume</span><b>${fmtVol(logVol(l))} ${S.unit}</b></div><div><span>Sets</span><b>${setCount(l)}</b></div>${prs.length?`<div><span>Records</span><b>${prs.length}</b></div>`:''}</div>
