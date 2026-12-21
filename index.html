@@ -417,6 +417,8 @@ label.l{display:block;font-size:.9rem;color:var(--dim);font-weight:600;margin:18
 .unitrow .unit{align-self:center;color:var(--dim);font-weight:600;padding:0 6px}
 .oneoff{display:grid;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}.oneoff b{font-weight:700}
 .rdl{display:flex;flex-wrap:wrap;gap:6px}.rdl .chip{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 6px 0 12px;font-size:.84rem}.rdl .chip button{display:grid;place-items:center;width:22px;height:22px;background:none;color:inherit}.rdl svg{width:14px;height:14px}
+.attchip{display:inline-flex;align-items:center;gap:6px;margin:2px 0 10px;height:32px;padding:0 12px;border-radius:999px;background:var(--s2);color:var(--dim);font-size:.82rem;font-weight:600}.attchip svg{width:14px;height:14px}.attchip.on{color:var(--ink);background:var(--s3)}
+.attt{display:inline-block;margin-left:6px;font-size:.72rem;font-weight:600;color:var(--dim);background:var(--s3);border-radius:6px;padding:1px 6px;vertical-align:middle}
 .dstreak{display:flex;align-items:center;gap:14px}
 .dstreak .fl{width:46px;height:46px;flex:none;display:grid;place-items:center;border-radius:14px;background:linear-gradient(140deg,var(--acc),var(--acc2))}
 .dstreak .fl svg{width:26px;height:26px;fill:#fff;stroke:none}
@@ -904,7 +906,10 @@ const dur=ms=>{const m=Math.max(0,Math.round(ms/60000));return m<60?m+' min':Mat
 const clock=ms=>{const s=Math.max(0,Math.floor(ms/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const setCount=l=>l.ex.reduce((t,e)=>t+work(e.sets).length,0);
 const logVol=l=>l.ex.reduce((t,e)=>t+vol(e.sets),0);
-function lastSets(n,skip){for(let i=LOGS.length-1;i>=0;i--){if(LOGS[i].id===skip)continue;const e=LOGS[i].ex.find(e=>e.n===n);if(e)return e.sets}return[]}
+const ATTS=[['Rope','Two-ended rope'],['Straight bar','Short straight bar'],['V-bar','Angled close-grip bar'],['EZ bar','Cambered cable bar'],['Single handle','D-handle, one arm'],['Two handles','A handle on each pulley'],['Wrist cuff','Strap around the wrist'],['Ankle cuff','Strap around the ankle'],['Lat bar','Long wide bar'],['Close-grip handle','Neutral, close row handle'],['Wide neutral bar','Neutral grip, shoulder width or wider'],['No attachment','Holding the cable ball or stopper']];
+const isCable=n=>!isCardio(n)&&/cable|pulley|pushdown|push-down|pulldown|pull-down|face pull|crossover|pull-through|woodchop|lat pulldown|seated row|cable row|kickback|straight-arm|machine row|low row|high row/i.test(n);
+const attOf=e=>e&&e.att?e.att:'';
+function lastSets(n,skip,att){let any=null;for(let i=LOGS.length-1;i>=0;i--){if(LOGS[i].id===skip)continue;const e=LOGS[i].ex.find(e=>e.n===n&&(!att||e.att===att));if(e)return e.sets;if(!any&&att){const x=LOGS[i].ex.find(e=>e.n===n);if(x)any=x.sets}}return any||[]}
 function bestBefore(n,date){let b=0;for(const l of LOGS){if(l.date>=date)continue;for(const e of l.ex)if(e.n===n)for(const s of e.sets)b=Math.max(b,sc(n,s))}return b}
 function prsIn(log){return log.ex.map(e=>{const b=prBest(e.n,e.sets),prev=bestBefore(e.n,log.date);return prev&&b.v>prev+.01?{n:e.n,v:b.v,label:b.label}:null}).filter(Boolean)}
 
@@ -1109,9 +1114,9 @@ function vLive(){
  const L=S.live,all=L.ex.flatMap(e=>e.sets),done=all.filter(s=>s.ok).length;
  const lv=L.ex.reduce((t,e)=>t+vol(e.sets.filter(s=>s.ok)),0);
  return`<div class="livebar"><div class="r"><h1>${esc(L.name)}</h1><button class="btn pri sm" data-a="finish">Finish</button></div><div class="lstats"><div><span>Duration</span><b id="elapsed">${clock(Date.now()-L.start)}</b></div><div><span>Volume</span><b id="lv-vol">${fmtVol(lv)} ${S.unit}</b></div><div><span>Sets</span><b id="lv-sets">${done} of ${all.length}</b></div></div><div class="prog" id="lv-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${all.length}" aria-valuenow="${done}"><i style="width:${all.length?done/all.length*100:0}%"></i></div></div>
- <div class="stack">${L.ex.map((e,i)=>{const g=e.g,first=g&&!(i>0&&L.ex[i-1].g===g),last=g&&!(i<L.ex.length-1&&L.ex[i+1].g===g),cnt=g?L.ex.filter(x=>x.g===g).length:0;return`${first?`<div class="sslabel">${ic('link')}${cnt>2?`Circuit of ${cnt}`:'Superset'}<span>Rest after the last exercise of each round</span></div>`:''}<section class="card ex ${g?'ss':''} ${first?'ssf':''} ${last?'ssl':''}"><div class="ex-h">${pic(e.n)}<button class="t exn" data-a="exd" data-n="${esc(e.n)}"><b>${esc(e.n)}</b><span>${esc(muscle(e.n))}${e.tg?`<em class="tgt">${e.tg.r?`${e.tg.s||e.sets.length} × ${esc(e.tg.r)}`:''}${e.tg.rest?`${e.tg.r?', ':''}${e.tg.rest>=60?fmt(e.tg.rest/60)+' min':e.tg.rest+' s'} rest`:''}</em>`:''}</span></button><button class="iconbtn" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(e.n)}">${ic('dots')}</button></div>
+ <div class="stack">${L.ex.map((e,i)=>{const g=e.g,first=g&&!(i>0&&L.ex[i-1].g===g),last=g&&!(i<L.ex.length-1&&L.ex[i+1].g===g),cnt=g?L.ex.filter(x=>x.g===g).length:0;return`${first?`<div class="sslabel">${ic('link')}${cnt>2?`Circuit of ${cnt}`:'Superset'}<span>Rest after the last exercise of each round</span></div>`:''}<section class="card ex ${g?'ss':''} ${first?'ssf':''} ${last?'ssl':''}"><div class="ex-h">${pic(e.n)}<button class="t exn" data-a="exd" data-n="${esc(e.n)}"><b>${esc(e.n)}</b><span>${esc(muscle(e.n))}${e.tg?`<em class="tgt">${e.tg.r?`${e.tg.s||e.sets.length} × ${esc(e.tg.r)}`:''}${e.tg.rest?`${e.tg.r?', ':''}${e.tg.rest>=60?fmt(e.tg.rest/60)+' min':e.tg.rest+' s'} rest`:''}</em>`:''}</span></button><button class="iconbtn" data-a="exmenu" data-i="${i}" aria-label="Options for ${esc(e.n)}">${ic('dots')}</button></div>${isCable(e.n)?`<button class="attchip ${e.att?'on':''}" data-a="attpick" data-i="${i}">${ic('link')}${e.att?esc(e.att):'Choose attachment'}</button>`:''}
   ${(()=>{const c=isCardio(e.n),[f1,f2]=c?['t','d']:['kg','r'],[l1,l2]=c?['min',dU()]:[S.unit,'Reps'];return`<div class="grid gh"><span>${c?'Round':'Set'}</span><span>Previous</span><span>${l1}</span><span>${l2}</span><span></span></div>
-  ${e.sets.map((s,j)=>{const p=prevFor(e.n,e.sets,j);return`<div class="grid sr ${s.ok?'ok':''} ${s.w?'wu':''}"><span class="n">${setLabel(e.sets,j)}</span><button class="pv" data-a="prev" data-i="${i}" data-j="${j}" ${p?'':'disabled'} aria-label="Copy previous">${p?esc(c?fmt(num(p.t))+'m'+(num(p.d)?' '+fmt(num(p.d)):''):fmt(num(p.kg))+' × '+p.r):'–'}</button><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" aria-label="${c?'Round '+(j+1)+' minutes':'Set '+(j+1)+' weight'}" placeholder="${p?esc(num(p[f1])||0):'0'}" value="${esc(s[f1]??'')}" data-f="${f1}" data-i="${i}" data-j="${j}"><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" aria-label="${c?'Round '+(j+1)+' distance':'Set '+(j+1)+' reps'}" placeholder="${p?esc(num(p[f2])||0):'0'}" value="${esc(s[f2]??'')}" data-f="${f2}" data-i="${i}" data-j="${j}"><button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-label="${c?'Round':'Set'} ${j+1} done" aria-pressed="${!!s.ok}">${ic('check','')}</button></div>`}).join('')}`})()}
+  ${e.sets.map((s,j)=>{const p=prevFor(e.n,e.sets,j,e.att);return`<div class="grid sr ${s.ok?'ok':''} ${s.w?'wu':''}"><span class="n">${setLabel(e.sets,j)}</span><button class="pv" data-a="prev" data-i="${i}" data-j="${j}" ${p?'':'disabled'} aria-label="Copy previous">${p?esc(c?fmt(num(p.t))+'m'+(num(p.d)?' '+fmt(num(p.d)):''):fmt(num(p.kg))+' × '+p.r):'–'}</button><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="next" aria-label="${c?'Round '+(j+1)+' minutes':'Set '+(j+1)+' weight'}" placeholder="${p?esc(num(p[f1])||0):'0'}" value="${esc(s[f1]??'')}" data-f="${f1}" data-i="${i}" data-j="${j}"><input type="number" inputmode="decimal" step="any" min="0" enterkeyhint="done" aria-label="${c?'Round '+(j+1)+' distance':'Set '+(j+1)+' reps'}" placeholder="${p?esc(num(p[f2])||0):'0'}" value="${esc(s[f2]??'')}" data-f="${f2}" data-i="${i}" data-j="${j}"><button class="tick" data-a="tick" data-i="${i}" data-j="${j}" aria-label="${c?'Round':'Set'} ${j+1} done" aria-pressed="${!!s.ok}">${ic('check','')}</button></div>`}).join('')}`})()}
   <div class="ex-f"><button class="btn sm" data-a="addset" data-i="${i}">${ic('plus')}Add ${isCardio(e.n)?'round':'set'}</button>${e.sets.length>1?`<button class="btn sm ghost" data-a="delset" data-i="${i}">Remove last</button>`:''}</div></section>`}).join('')}</div>
  ${L.ex.length?'':emptyBox('train','No exercises yet','Add the machines and lifts you are doing today.','')}
  <div style="margin-top:14px"><button class="btn wide" data-a="pick" data-t="live">${ic('plus')}Add exercises</button></div>
@@ -1707,7 +1712,7 @@ const pad2=n=>String(n).padStart(2,'0');
 const dstr=d=>d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
 function openLogEditor(l,day){
  if(l?!canEditLog(l):!canEdit())return;
- if(l){const st=new Date(new Date(l.date).getTime()-(l.dur||0));ui.le={id:l.id,name:l.name,date:dstr(st),time:pad2(st.getHours())+':'+pad2(st.getMinutes()),mins:Math.max(1,Math.round((l.dur||3600000)/60000)),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),sets:e.sets.map(s=>isCardio(e.n)?{t:String(num(s.t)),d:num(s.d)?String(num(s.d)):''}:{kg:String(num(s.kg)),r:String(s.r),...(s.w?{w:1}:{})})})),lock:!canEdit()}}
+ if(l){const st=new Date(new Date(l.date).getTime()-(l.dur||0));ui.le={id:l.id,name:l.name,date:dstr(st),time:pad2(st.getHours())+':'+pad2(st.getMinutes()),mins:Math.max(1,Math.round((l.dur||3600000)/60000)),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),...(e.att?{att:e.att}:{}),sets:e.sets.map(s=>isCardio(e.n)?{t:String(num(s.t)),d:num(s.d)?String(num(s.d)):''}:{kg:String(num(s.kg)),r:String(s.r),...(s.w?{w:1}:{})})})),lock:!canEdit()}}
  else ui.le={id:'',name:'Workout',date:day||dstr(new Date(Date.now()-864e5)),time:'18:00',mins:60,ex:[]};
  ui.backY=scrollY;
 }
@@ -1731,7 +1736,7 @@ function saveLogEdit(){
  if(isNaN(start))return toast('Pick a valid date and time');
  const mins=Math.max(1,Math.round(num(e.mins)||60)),end=new Date(start.getTime()+mins*60000);
  if(start>new Date())return toast('Pick a time in the past');
- const ex=e.ex.map(x=>({n:x.n,...(x.g?{g:x.g}:{}),sets:isCardio(x.n)?x.sets.filter(s=>num(s.t)>0).map(s=>({t:num(s.t),d:num(s.d)})):x.sets.filter(s=>num(s.r)>0).map(s=>({kg:num(s.kg),r:num(s.r),...(s.w?{w:1}:{})}))})).filter(x=>x.sets.length);normGroups(ex);
+ const ex=e.ex.map(x=>({n:x.n,...(x.g?{g:x.g}:{}),...(x.att?{att:x.att}:{}),sets:isCardio(x.n)?x.sets.filter(s=>num(s.t)>0).map(s=>({t:num(s.t),d:num(s.d)})):x.sets.filter(s=>num(s.r)>0).map(s=>({kg:num(s.kg),r:num(s.r),...(s.w?{w:1}:{})}))})).filter(x=>x.sets.length);normGroups(ex);
  if(!ex.length)return toast('Add at least one set with reps');
  upsertLog({id:e.id||'log-'+start.getTime()+'-'+uid(),name:e.name.trim(),date:end.toISOString(),dur:mins*60000,ex,edited:Date.now()});
  ui.le=null;ui.restoreY=ui.backY||0;toast(e.id?'Workout updated':'Workout added');draw();
@@ -1834,7 +1839,7 @@ function vHistory(){
   out+=`<article class="card feed">
    <div class="fh"><div class="t"><b>${esc(l.name)}</b><span>${d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'})}, ${d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</span></div><div class="fmap">${bodySVG('front',c)}${bodySVG('back',c)}</div></div>
    <div class="fstats"><div><span>XP</span><b class="xpg">+${(game().per[l.id]||{}).xp||0}</b></div><div><span>Time</span><b>${l.dur?dur(l.dur):'–'}</b></div><div><span>Volume</span><b>${fmtVol(logVol(l))} ${S.unit}</b></div><div><span>Sets</span><b>${setCount(l)}</b></div>${prs.length?`<div><span>Records</span><b>${prs.length}</b></div>`:''}</div>
-   <div class="fex">${l.ex.map(e=>{const best=e.sets.reduce((b,s)=>sc(e.n,s)>sc(e.n,b)?s:b,e.sets[0]);return`<button class="fe" data-a="exd" data-n="${esc(e.n)}">${pic(e.n)}<div class="t"><b>${work(e.sets).length||e.sets.length} × ${esc(e.n)}${e.g?'<span class="sstag">Linked</span>':''}${prs.includes(e.n)?'<span class="pr">PR</span>':''}</b>${open?`<span>${e.sets.map(s=>esc(setTxt(e.n,s))).join('; ')}</span>`:''}</div><em>${esc(setTxt(e.n,best))}</em></button>`}).join('')}</div>
+   <div class="fex">${l.ex.map(e=>{const best=e.sets.reduce((b,s)=>sc(e.n,s)>sc(e.n,b)?s:b,e.sets[0]);return`<button class="fe" data-a="exd" data-n="${esc(e.n)}">${pic(e.n)}<div class="t"><b>${work(e.sets).length||e.sets.length} × ${esc(e.n)}${e.att?`<span class="attt">${esc(e.att)}</span>`:''}${e.g?'<span class="sstag">Linked</span>':''}${prs.includes(e.n)?'<span class="pr">PR</span>':''}</b>${open?`<span>${e.sets.map(s=>esc(setTxt(e.n,s))).join('; ')}</span>`:''}</div><em>${esc(setTxt(e.n,best))}</em></button>`}).join('')}</div>
    <div class="ff"><button class="link" data-a="openlog" data-id="${esc(l.id)}" aria-expanded="${open}">${open?'Hide sets':'All sets'}</button><span style="flex:1"></span>${canEditLog(l)?`<button class="btn sm ghost" data-a="editlog" data-id="${esc(l.id)}">${ic('edit')}Edit</button>`:''}<button class="btn sm" data-a="repeat" data-id="${esc(l.id)}">${ic('repeat')}Do again</button>${open&&canDelete(l)?`<button class="iconbtn" data-a="dellog" data-id="${esc(l.id)}" aria-label="Delete workout">${ic('trash')}</button>`:''}</div>
   </article>`;
  }
@@ -2110,9 +2115,11 @@ function sheetHTML(){
   <div class="list" style="background:#2a2a2a">${p.ex.map(n=>`<div class="lrow">${pic(n)}<div class="t"><b>${esc(n)}</b><span>${esc(muscle(n))}</span></div></div>`).join('')||'<p class="muted" style="padding:16px">No exercises yet.</p>'}</div>
   <div class="sheet-f"><button class="btn ghost" data-a="edit" data-id="${p.id}">${ic('edit')}Edit</button><button class="btn acc" data-a="start" data-id="${p.id}" ${p.ex.length?'':'disabled'}>${ic('play')}Start</button></div>
   <div style="text-align:center"><button class="link danger" data-a="delplan" data-id="${p.id}">Delete plan</button></div>`}
+ if(s.type==='att'){const e=S.live&&S.live.ex[s.i];if(!e)return'';return`<h3>Attachment</h3><p class="muted" style="margin:-6px 0 12px">${esc(e.n)}. Your previous sets show for the same attachment when you have them.</p><div class="opts">${ATTS.map(([a,d])=>`<button class="opt ${e.att===a?'on':''}" data-a="attset" data-v="${a}"><div><b>${a}</b><span>${d}</span></div><span class="ck">${ic('check','')}</span></button>`).join('')}</div>${e.att?`<button class="btn ghost wide" data-a="attset" data-v="" style="margin-top:12px">Clear attachment</button>`:''}<div class="sheet-f"><button class="btn ghost" data-a="close">Done</button></div>`}
  if(s.type==='exmenu'){const L=S.live,e=L&&L.ex[s.i];if(!e)return'';const c=isCardio(e.n),nx=L.ex[s.i+1],linked=e.g&&nx&&nx.g===e.g;
   const row=(icon,t,d,act)=>`<button class="lrow" ${act}><span class="pic">${ic(icon)}</span><div class="t"><b>${t}</b>${d?`<span>${d}</span>`:''}</div>${ic('chev')}</button>`;
   return`<h3>${esc(e.n)}</h3><div class="qs">
+  ${isCable(e.n)?row('link','Attachment',e.att?`Using ${esc(e.att)}. Tap to change`:'Rope, straight bar, V-bar, wrist cuff and more',`data-a="attpick" data-i="${s.i}"`):''}
   ${row('repeat','Swap exercise','Replace it with another machine or variation',`data-a="swap" data-i="${s.i}"`)}
   ${c?'':row('flame','Add warm-up set','Lighter set that does not count toward volume or records',`data-a="addwu" data-i="${s.i}"`)}
   ${nx&&!linked?row('link',`Superset with ${esc(nx.n)}`,'Do them back to back, then rest. Link more to make a circuit',`data-a="link" data-i="${s.i}"`):''}
@@ -2329,12 +2336,12 @@ function weightSheet(){
 }
 
 /* ---------- actions ---------- */
-function prevFor(n,sets,j){const s=sets[j],idx=sets.slice(0,j).filter(x=>!!x.w===!!s.w).length;return lastSets(n).filter(x=>!!x.w===!!s.w)[idx]}
+function prevFor(n,sets,j,att){const s=sets[j],idx=sets.slice(0,j).filter(x=>!!x.w===!!s.w).length;return lastSets(n,null,att).filter(x=>!!x.w===!!s.w)[idx]}
 function setLabel(sets,j){const s=sets[j];return s.w?'W':String(sets.slice(0,j+1).filter(x=>!x.w).length)}
 function normGroups(list){const seen=new Set();let a=0;while(a<list.length){const g=list[a].g;if(!g){a++;continue}let b=a;while(b+1<list.length&&list[b+1].g===g)b++;if(seen.has(g)||b===a)for(let x=a;x<=b;x++)delete list[x].g;seen.add(g);a=b+1}}
 function liveOrder(){const L=S.live,o=[];let a=0;while(a<L.ex.length){const g=L.ex[a].g;let b=a;if(g)while(b+1<L.ex.length&&L.ex[b+1].g===g)b++;const mx=Math.max(...L.ex.slice(a,b+1).map(e=>e.sets.length));for(let k=0;k<mx;k++)for(let x=a;x<=b;x++)if(k<L.ex[x].sets.length)o.push([x,k]);a=b+1}return o}
 const blankSet=n=>isCardio(n)?{t:'',d:'',ok:false}:{kg:'',r:'',ok:false};
-function newEx(n,tg){const p=lastSets(n),c=isCardio(n),k=tg&&tg.s?tg.s:c?Math.max(1,Math.min(p.length,4)):Math.max(3,Math.min(p.length,6));return{n,sets:Array.from({length:k},()=>blankSet(n)),...(tg?{tg}:{})}}
+function newEx(n,tg){const att=(tg&&tg.att)||(S.attLast&&S.attLast[n])||'',p=lastSets(n,null,att),c=isCardio(n),k=tg&&tg.s?tg.s:c?Math.max(1,Math.min(p.length,4)):Math.max(3,Math.min(p.length,6));return{n,sets:Array.from({length:k},()=>blankSet(n)),...(tg?{tg}:{}),...(att&&isCable(n)?{att}:{})}}
 function edNorm(){const e=ui.ed;e.g=Array.from({length:e.ex.length},(_,k)=>e.g[k]||null);const l=e.g.map(g=>g?{g}:{});normGroups(l);e.g=l.map(x=>x.g||null)}
 function startPlan(p){
  const go=()=>{S.live={name:p?p.name:'Workout',plan:p?p.id:null,start:Date.now(),ex:p?p.ex.map((n,k)=>{const e=newEx(n,p.tg&&p.tg[n]);if(p.g&&p.g[k])e.g=p.g[k];return e}):[]};normGroups(S.live.ex);save(true);ui.tab='train';ui.ed=null;draw()};
@@ -2351,7 +2358,7 @@ function updateSetRow(i,j){
 }
 function finish(){
  const L=S.live;
- const ex=L.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),sets:e.sets.filter(s=>s.ok).map(s=>isCardio(e.n)?{t:num(s.t),d:num(s.d)}:{kg:num(s.kg),r:num(s.r),...(s.w?{w:1}:{})})})).filter(e=>e.sets.length);
+ const ex=L.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),...(e.att?{att:e.att}:{}),sets:e.sets.filter(s=>s.ok).map(s=>isCardio(e.n)?{t:num(s.t),d:num(s.d)}:{kg:num(s.kg),r:num(s.r),...(s.w?{w:1}:{})})})).filter(e=>e.sets.length);
  normGroups(ex);
  if(!ex.length)return confirmBox('No sets ticked','Tick the sets you completed before finishing. Do you want to discard this workout instead?','Discard workout',()=>{S.live=null;stopRest();save(true);draw()});
  const open=L.ex.reduce((t,e)=>t+e.sets.filter(s=>!s.ok).length,0);
@@ -2380,7 +2387,7 @@ document.addEventListener('click',ev=>{
  case'start':return startPlan(S.plans.find(p=>p.id===b.dataset.id));
  case'empty':return startPlan(null);
  case'tick':{const e=L.ex[i],s=e.sets[j],c=isCardio(e.n);
-  if(!s.ok){const p=prevFor(e.n,e.sets,j);
+  if(!s.ok){const p=prevFor(e.n,e.sets,j,e.att);
    if(c){if((s.t??'')===''&&p)s.t=String(num(p.t));if((s.d??'')===''&&p&&num(p.d))s.d=String(num(p.d));if(!(num(s.t)>0)){toast('Enter the minutes first');return}}
    else{if((s.kg??'')===''&&p)s.kg=String(num(p.kg));if((s.r??'')===''&&p)s.r=String(p.r);if(!(num(s.r)>0)){toast('Enter your reps first');return}}
    s.ok=true;buzz(25);wakeAudio();askNotify();if(!c&&S.autoRest!==false&&restAfter(i,j)){const rt=(e.tg&&e.tg.rest)||S.rest;startRest(i,j,s.w?Math.min(60,rt):rt)}}
@@ -2391,6 +2398,8 @@ document.addEventListener('click',ev=>{
  case'delset':L.ex[i].sets.pop();if(!L.ex[i].sets.length)L.ex[i].sets.push(blankSet(L.ex[i].n));break;
  case'rmex':{const n=L.ex[i].n;return confirmBox('Remove exercise?',`${n} and its sets will be removed from this workout. Your plan stays the same.`,'Remove',()=>{L.ex.splice(i,1);normGroups(L.ex);save();draw()})}
  case'exmenu':return openSheet({type:'exmenu',i});
+ case'attpick':ui.sheet={type:'att',i:+b.dataset.i};drawSheet(true);return;
+ case'attset':{const s=ui.sheet,e=S.live&&S.live.ex[s.i];if(!e)return;const v=b.dataset.v;if(v)e.att=v;else delete e.att;S.attLast=S.attLast||{};if(v)S.attLast[e.n]=v;else delete S.attLast[e.n];closeSheet();save();toast(v?`Attachment: ${v}`:'Attachment cleared');break}
  case'swap':{ui.sheet=null;return openSheet({type:'pick',t:'swap',idx:+b.dataset.i,q:'',m:muscle(L.ex[+b.dataset.i].n)==='Cardio'?'Cardio':muscle(L.ex[+b.dataset.i].n),sel:[]})}
  case'addwu':{const e=L.ex[i],k=e.sets.filter(s=>s.w).length;e.sets.splice(k,0,{kg:'',r:'',ok:false,w:1});save();closeSheet();draw();toast('Warm-up set added');return}
  case'link':{const a=L.ex[i],c=L.ex[i+1];if(!c)return;const g=a.g||c.g||'g'+uid(),old=c.g;L.ex.forEach(x=>{if(old&&x.g===old)x.g=g});a.g=g;c.g=g;normGroups(L.ex);save();closeSheet();draw();toast(L.ex.filter(x=>x.g===g).length>2?'Circuit updated':'Superset made');return}
@@ -2518,7 +2527,7 @@ document.addEventListener('click',ev=>{
  /* history */
  case'openlog':ui.open=ui.open===b.dataset.id?null:b.dataset.id;break;
  case'dellog':{const id=b.dataset.id;return confirmBox('Delete workout?','This removes it from History and your progress charts.','Delete',()=>{delLog(id);ui.open=null;draw()})}
- case'repeat':{const l=LOGS.find(x=>x.id===b.dataset.id);const go=()=>{S.live={name:l.name,start:Date.now(),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),sets:e.sets.map(s=>s.w?{kg:'',r:'',ok:false,w:1}:blankSet(e.n))}))};save(true);ui.tab='train';draw()};
+ case'repeat':{const l=LOGS.find(x=>x.id===b.dataset.id);const go=()=>{S.live={name:l.name,start:Date.now(),ex:l.ex.map(e=>({n:e.n,...(e.g?{g:e.g}:{}),...(e.att?{att:e.att}:{}),sets:e.sets.map(s=>s.w?{kg:'',r:'',ok:false,w:1}:blankSet(e.n))}))};save(true);ui.tab='train';draw()};
   if(S.live)return confirmBox('Replace current workout?','Your workout in progress will be discarded.','Discard and start',()=>{stopRest();go()});go();return}
  default:return;
  }
