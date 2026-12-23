@@ -1612,7 +1612,9 @@ function ring(done,goal,size=92){
  for(let i=0;i<goal;i++){const a0=i*seg+gap/2,a1=(i+1)*seg-gap/2,[x0,y0]=pt(a0),[x1,y1]=pt(goal===1?359.99:a1);s+=`<path d="M${x0} ${y0}A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1} ${y1}" stroke="${i<done?'#ff5a24':'#3d3d3d'}" stroke-width="9" fill="none" stroke-linecap="round"/>`}
  return`<svg class="ring2" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">${s}<text x="${c}" y="${c+9}" text-anchor="middle" font-family="Figtree,system-ui,sans-serif" font-weight="700" font-size="28" fill="#fff">${Math.min(done,99)}/${goal}</text></svg>`;
 }
-const canEdit=()=>cloud||acct.admin;
+/* friends allowed to log and edit past days, matched on the key name the admin gave them or their profile name */
+const PAST_OK=/^oscar\b/i;
+const canEdit=()=>cloud||acct.admin||PAST_OK.test((acct.name||'').trim())||PAST_OK.test(((S.profile&&S.profile.name)||'').trim());
 const canEditLog=l=>!!l&&(canEdit()||dkey(l.date)===dkey(new Date()));
 const canDelete=l=>canEdit()||Date.now()-new Date(l.date).getTime()<864e5;
 
@@ -1732,7 +1734,7 @@ function vMore(){
   ${row('gear','Settings','Rest timer, units, backups','data-a="settings"')}
   ${!cloud?row('repeat','Sync now','','data-a="syncnow"'):''}
  </div>
- ${canEdit()&&!cloud?`<h2>Admin</h2><div class="list">${row('plus','Log a past workout','Add a session you forgot to track','data-a="newlog"')}${row('keys','Friend keys','Make, turn off or delete keys','data-a="tab" data-t="keys"')}</div>`:''}
+ ${canEdit()&&!cloud?`<h2>${acct.admin?'Admin':'Past workouts'}</h2><div class="list">${row('plus','Log a past workout','Add a session you forgot to track','data-a="newlog"')}${acct.admin?row('keys','Friend keys','Make, turn off or delete keys','data-a="tab" data-t="keys"'):''}</div>`:''}
  ${cloud?'':`<div style="text-align:center;margin-top:22px"><button class="link danger" data-a="signout">Sign out on this device</button></div>`}`;
 }
 
@@ -2154,7 +2156,7 @@ function sheetHTML(){
   return`<h3>Add</h3><div class="qadd"><button class="qa" data-a="addfood" data-m="${mealNow()}"><span>${ic('food')}</span>Log food</button><button class="qa" data-a="weight"><span>${ic('weight')}</span>Log weight</button><button class="qa" data-a="water" data-v="1" data-toast="1"><span>${ic('drop')}</span>Add water</button></div><h4 class="qh">Start a workout</h4><div class="qs">${S.live?`<button class="lrow" data-a="resume"><span class="pic red">${ic('play')}</span><div class="t"><b>Resume ${esc(S.live.name)}</b><span>In progress</span></div>${ic('chev')}</button>`:''}${order.filter(p=>p.ex.length).map(p=>`<button class="lrow" data-a="start" data-id="${p.id}">${pic(p.ex[0])}<div class="t"><b>${esc(p.name)}</b><span>${p.ex.length} exercises${p.days.includes(today)?', planned for today':doneN.has(p.name)?', done this week':''}</span></div>${ic('play')}</button>`).join('')}
   <button class="lrow" data-a="empty"><span class="pic">${ic('plus')}</span><div class="t"><b>Empty workout</b><span>Add exercises as you go</span></div>${ic('chev')}</button>
   <button class="lrow" data-a="edit" data-id=""><span class="pic">${ic('plans')}</span><div class="t"><b>Create a plan</b><span>Save a routine with your own machines</span></div>${ic('chev')}</button>
-  ${canEdit()&&!cloud?`<button class="lrow" data-a="newlog"><span class="pic">${ic('cal')}</span><div class="t"><b>Log a past workout</b><span>Admin only</span></div>${ic('chev')}</button>`:''}</div>
+  ${canEdit()&&!cloud?`<button class="lrow" data-a="newlog"><span class="pic">${ic('cal')}</span><div class="t"><b>Log a past workout</b><span>${acct.admin?'Admin only':'Add a session you missed'}</span></div>${ic('chev')}</button>`:''}</div>
   <div class="sheet-f"><button class="btn ghost" data-a="close">Close</button></div>`}
  if(s.type==='plan'){const p=S.plans.find(x=>x.id===s.id);if(!p)return'';const done=LOGS.some(l=>new Date(l.date)>=weekStart()&&l.name===p.name);
   return`<h3>${esc(p.name)}</h3><p class="muted" style="margin:-6px 0 12px">${p.ex.length} exercises${p.days.length?', '+ORDER.filter(d=>p.days.includes(d)).map(d=>DN[d]).join(' '):''}${done?'. Done this week.':''}</p>
